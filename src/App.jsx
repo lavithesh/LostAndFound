@@ -3,6 +3,10 @@ import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Dashboard from "./pages/Dashboard";
 import ProtectedRouter from "./components/ProtectedRouter";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminRoute from "./components/AdminRoute";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 import Home from "./pages/Home";
 import LostItems from "./pages/LostItems";
@@ -17,6 +21,7 @@ import EditLostItem from "./pages/EditLostItem";
 import EditFoundItem from "./pages/EditFoundItem";
 import Profile from "./pages/Profile";
 import ItemDetails from "./pages/ItemDetails";
+import AdminUsers from "./pages/AdminUsers";
 
 function App() {
   return (
@@ -30,10 +35,21 @@ function App() {
         <Route path="/found-items" element={<FoundItems />} />
         <Route path="/item/lost/:id" element={<ItemDetails />} />
         <Route path="/item/found/:id" element={<ItemDetails />} />
+        
 
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+           <Route
+        path="/forgot-password"
+        element={<ForgotPassword />}
+      />
+
+      <Route
+        path="/reset-password"
+        element={<ResetPassword />}
+      />
+    
         <Route
           path="/dashboard"
           element={
@@ -90,7 +106,26 @@ function App() {
             </ProtectedRouter>
           }
         />
+        <Route
+          path="/admin-dashboard"
+          element={
+            <AdminRoute>
+              <AdminDashboard />
+            </AdminRoute>
+          }
+        />
+
+          <Route
+        path="/admin-users"
+        element={
+          <AdminRoute>
+            <AdminUsers />
+          </AdminRoute>
+        }
+      />
       </Routes>
+
+    
     </>
   );
 }

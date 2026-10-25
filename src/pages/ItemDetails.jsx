@@ -3,34 +3,63 @@ import { Link, useParams } from "react-router-dom";
 import api from "../services/api";
 
 function ItemDetails() {
-  const { type, id } = useParams();
+  const {  id } = useParams();
+  const type = window.location.pathname.split("/")[2];
 
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchItem = async () => {
-      try {
-        const endpoint =
-          type === "found" ? `/foundItem/${id}` : `/lostItem/${id}`;
+        setLoading(true);
+        setError("");
+        setItem(null);
 
-        const response = await api.get(endpoint);
+        try {
+            const endpoint =
+                type === "found"
+                    ? `/foundItem/${id}`
+                    : `/lostItem/${id}`;
 
-        console.log("Item details:", response.data);
+            console.log("Item type:", type);
+            console.log("Requesting endpoint:", endpoint);
 
-        setItem(response.data);
-      } catch (error) {
-        console.error("Failed to load item:", error);
+            const response = await api.get(endpoint);
 
-        setError("Unable to load item details.");
-      } finally {
-        setLoading(false);
-      }
+            if (!cancelled) {
+                console.log("Item details:", response.data);
+                setItem(response.data);
+            }
+        } catch (error) {
+            console.error(
+                "Failed to load item:",
+                error.response?.status,
+                error.response?.data || error.message
+            );
+
+            if (!cancelled) {
+                setError(
+                    error.response?.status === 404
+                        ? "Item not found. It may have been deleted or the ID may be incorrect."
+                        : "Unable to load item details. Please try again."
+                );
+            }
+        } finally {
+            if (!cancelled) {
+                setLoading(false);
+            }
+        }
     };
 
     fetchItem();
-  }, [id]);
+
+    return () => {
+        cancelled = true;
+    };
+}, [id, type]);
 
   if (loading) {
     return (
@@ -98,7 +127,9 @@ function ItemDetails() {
       </div>
 
       <div style={{ marginTop: "20px" }}>
-        <Link to="/lost-items">← Back to Lost Items</Link>
+        <Link to={type === "found" ? "/found-items" : "/lost-items"}>
+    ← Back to {type === "found" ? "Found Items" : "Lost Items"}
+</Link>
       </div>
     </main>
   );

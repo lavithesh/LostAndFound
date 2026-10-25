@@ -5,6 +5,13 @@ function ItemCard({ item ,type }) {
 
     const navigate = useNavigate();
 
+    console.log("Card clicked data:", {
+        type,
+        id: item.id,
+        itemName: item.itemName
+    });
+
+
     return (
         <div className="item-card"
         onClick={() => navigate(`/item/${type}/${item.id}`)}>
