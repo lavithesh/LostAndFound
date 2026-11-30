@@ -3,6 +3,7 @@ package com.lostandfound.io.lostfound.service;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,13 +13,16 @@ import java.nio.file.Paths;
 import org.springframework.web.multipart.MultipartFile;
 
 import org.springframework.stereotype.Service;
-import org.springframework.ui.ModelMap;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 
 import com.lostandfound.io.lostfound.config.Myconfig;
 import com.lostandfound.io.lostfound.dto.PasswordDto;
+import com.lostandfound.io.lostfound.entity.ItemClaim.ItemType;
 import com.lostandfound.io.lostfound.entity.foundItem;
 import com.lostandfound.io.lostfound.entity.lostItem;
 import com.lostandfound.io.lostfound.entity.user;
@@ -27,10 +31,10 @@ import com.lostandfound.io.lostfound.repository.lostFoundRepo;
 import com.lostandfound.io.lostfound.repository.lostRepo;
 import com.lostandfound.io.lostfound.util.AES;
 import com.lostandfound.io.lostfound.util.EmailHelper;
+import com.lostandfound.io.lostfound.util.ReportPhotoStorage;
 import com.lostandfound.io.lostfound.dto.ChangePasswordDto;
 
 import jakarta.servlet.http.HttpSession;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Service
@@ -41,6 +45,7 @@ public class lostFoundService {
 	private final EmailHelper emailhelper;
 	private final RedisService redisService;
 	private final SecureRandom secureRandom;
+	private final ReportNotification reportNotification;
 
 	
 
@@ -64,61 +69,19 @@ public class lostFoundService {
 	    }
 
 	    try {
-
-	        // Upload image if provided
-	        if (image != null && !image.isEmpty()) {
-
-	            // Allow only image files
-	            if (image.getContentType() == null ||
-	                    !image.getContentType().startsWith("image/")) {
-
-	                return "Please select a valid image";
-	            }
-
-	            String uploadDir = Paths.get("uploads/items")
-	                    .toAbsolutePath()
-	                    .toString();
-
-	            Path uploadPath = Paths.get(uploadDir);
-
-	            if (!Files.exists(uploadPath)) {
-	                Files.createDirectories(uploadPath);
-	            }
-
-	            String originalFileName = image.getOriginalFilename();
-
-	            String extension = "";
-
-	            if (originalFileName != null &&
-	                    originalFileName.contains(".")) {
-
-	                extension = originalFileName.substring(
-	                        originalFileName.lastIndexOf(".")
-	                );
-	            }
-
-	            String fileName = java.util.UUID.randomUUID()
-	                    + extension;
-
-	            Path filePath = uploadPath.resolve(fileName);
-
-	            Files.write(filePath, image.getBytes());
-
-	            String imagePath = "/uploads/items/" + fileName;
-
-	            lostitem.setImage(imagePath);
-	        }
-
-	        // Set owner from session
+            if (image != null && !image.isEmpty()) {
+                lostitem.setImage(ReportPhotoStorage.store(image, Paths.get("uploads/items")));
+            }
 	        lostitem.setUserId(loggedUser.getId());
 
-	        return lostrepo.save(lostitem);
+	        lostItem saved = lostrepo.save(lostitem);
+	        reportNotification.announce(ItemType.LOST, saved.getId(), saved.getItemName());
+	        return saved;
 
-	    } catch (IOException e) {
-
-	        e.printStackTrace();
-
-	        return "Failed to upload image";
+	    } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        } catch (IOException e) {
+            return "Failed to upload image";
 	    }
 	}
 	public String delLostItem(int id, HttpSession session) {
@@ -135,7 +98,7 @@ public class lostFoundService {
 	        return "Item not found";
 	    }
 
-	    if (item.get().getUserId() != loggedUser.getId()) {
+	    if (item.get().getUserId() != loggedUser.getId() && !"ADMIN".equals(loggedUser.getRole())) {
 	        return "You are not authorized to delete this item";
 	    }
 
@@ -146,6 +109,11 @@ public class lostFoundService {
 
 	public Object upLostItem(lostItem lostitem,int id,
 	        HttpSession session) {
+        return upLostItem(lostitem, id, session, null, false);
+    }
+
+    public Object upLostItem(lostItem lostitem, int id, HttpSession session,
+            MultipartFile file, boolean keepCurrentImage) {
 
 	    user loggedUser = (user) session.getAttribute("user");
 
@@ -161,21 +129,32 @@ public class lostFoundService {
 
 	    lostItem existitem = item.get();
 
-	    if (existitem.getUserId() != loggedUser.getId()) {
+	    if (existitem.getUserId() != loggedUser.getId() && !"ADMIN".equals(loggedUser.getRole())) {
 	        return "You are not authorized to update this item";
 	    }
+
+	    String image = keepCurrentImage ? existitem.getImage() : lostitem.getImage();
+        if (file != null && !file.isEmpty()) {
+            try {
+                image = ReportPhotoStorage.store(file, Paths.get("uploads/items"));
+            } catch (IllegalArgumentException e) {
+                return e.getMessage();
+            } catch (IOException e) {
+                return "Failed to upload image";
+            }
+        }
 
 	    existitem.setItemName(lostitem.getItemName());
 	    existitem.setDateLost(lostitem.getDateLost());
 	    existitem.setDescription(lostitem.getDescription());
-	    existitem.setImage(lostitem.getImage());
+	    existitem.setImage(image);
 	    existitem.setLocation(lostitem.getLocation());
 	    existitem.setStatus(lostitem.getStatus());
 
 	    return lostrepo.save(existitem);
 	}
 
-	public Object getByIdLostItem(int id) {
+	public Optional<lostItem> getByIdLostItem(int id) {
 		return lostrepo.findById(id);
 	}
 	
@@ -208,60 +187,19 @@ public class lostFoundService {
 	    }
 
 	    try {
-
-	        if (image != null && !image.isEmpty()) {
-
-	            if (image.getContentType() == null ||
-	                    !image.getContentType().startsWith("image/")) {
-
-	                return "Please select a valid image";
-	            }
-
-	            String uploadDir = Paths.get("uploads/items")
-	                    .toAbsolutePath()
-	                    .toString();
-
-	            System.out.println("Found item upload folder: " + uploadDir);
-
-	            Path uploadPath = Paths.get(uploadDir);
-
-	            if (!Files.exists(uploadPath)) {
-	                Files.createDirectories(uploadPath);
-	            }
-
-	            String originalFileName = image.getOriginalFilename();
-
-	            String extension = "";
-
-	            if (originalFileName != null &&
-	                    originalFileName.contains(".")) {
-
-	                extension = originalFileName.substring(
-	                        originalFileName.lastIndexOf(".")
-	                );
-	            }
-
-	            String fileName = java.util.UUID.randomUUID()
-	                    + extension;
-
-	            Path filePath = uploadPath.resolve(fileName);
-
-	            Files.write(filePath, image.getBytes());
-
-	            String imagePath = "/uploads/items/" + fileName;
-
-	            founditem.setImage(imagePath);
-	        }
-
+            if (image != null && !image.isEmpty()) {
+                founditem.setImage(ReportPhotoStorage.store(image, Paths.get("uploads/items")));
+            }
 	        founditem.setUserId(loggedUser.getId());
 
-	        return foundrepo.save(founditem);
+	        foundItem saved = foundrepo.save(founditem);
+	        reportNotification.announce(ItemType.FOUND, saved.getId(), saved.getItemName());
+	        return saved;
 
-	    } catch (IOException e) {
-
-	        e.printStackTrace();
-
-	        return "Failed to upload image";
+	    } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        } catch (IOException e) {
+            return "Failed to upload image";
 	    }
 	}
 
@@ -279,7 +217,7 @@ public class lostFoundService {
 	        return "Item not found";
 	    }
 
-	    if (item.get().getUserId() != loggedUser.getId()) {
+	    if (item.get().getUserId() != loggedUser.getId() && !"ADMIN".equals(loggedUser.getRole())) {
 	        return "You are not authorized to delete this item";
 	    }
 
@@ -292,6 +230,11 @@ public class lostFoundService {
 	        foundItem founditem,
 	        int id,
 	        HttpSession session) {
+        return upFoundItem(founditem, id, session, null, false);
+    }
+
+    public Object upFoundItem(foundItem founditem, int id, HttpSession session,
+            MultipartFile file, boolean keepCurrentImage) {
 
 	    user loggedUser = (user) session.getAttribute("user");
 
@@ -307,21 +250,32 @@ public class lostFoundService {
 
 	    foundItem existitem = item.get();
 
-	    if (existitem.getUserId() != loggedUser.getId()) {
+	    if (existitem.getUserId() != loggedUser.getId() && !"ADMIN".equals(loggedUser.getRole())) {
 	        return "You are not authorized to update this item";
 	    }
+
+	    String image = keepCurrentImage ? existitem.getImage() : founditem.getImage();
+        if (file != null && !file.isEmpty()) {
+            try {
+                image = ReportPhotoStorage.store(file, Paths.get("uploads/items"));
+            } catch (IllegalArgumentException e) {
+                return e.getMessage();
+            } catch (IOException e) {
+                return "Failed to upload image";
+            }
+        }
 
 	    existitem.setItemName(founditem.getItemName());
 	    existitem.setDateLost(founditem.getDateLost());
 	    existitem.setDescription(founditem.getDescription());
-	    existitem.setImage(founditem.getImage());
+	    existitem.setImage(image);
 	    existitem.setLocation(founditem.getLocation());
 	    existitem.setStatus(founditem.getStatus());
 
 	    return foundrepo.save(existitem);
 	}
 
-	public Object getByIdFoundItem(int id) {
+	public Optional<foundItem> getByIdFoundItem(int id) {
 		return foundrepo.findById(id);
 		
 	}
@@ -477,70 +431,60 @@ public class lostFoundService {
 		return "OTP SENT SUSSUSFULY";
 	}
 
-	public String forgotPassword(String email, RedirectAttributes attributes) {
-		Optional<user> optionalUser = lostfoundrepo.findByEmail(email);
+	public ResponseEntity<String> forgotPassword(String email) {
+        var account = lostfoundrepo.findByEmail(email.trim());
+        if (account.isEmpty()) {
+            return ResponseEntity.ok("If an account exists, a reset code will be sent.");
+        }
 
-		// Email validation
-		if (optionalUser.isEmpty()) {
-			attributes.addFlashAttribute("fail", "Invalid Email");
-			return "redirect:/forgot-password";
-		}
+        user accountUser = account.get();
+        int otp = secureRandom.nextInt(100000, 1_000_000);
+        if (!redisService.issueResetCode(accountUser.getId(), otp)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Wait at least one minute between requests for a new code.");
+        }
+        try {
+            emailhelper.sendPasswordResetOtp(otp, accountUser.getEmail());
+        } catch (MailException failure) {
+            redisService.verifyAndConsumeResetCode(accountUser.getId(), otp);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Unable to send the reset email. Please try again in one minute.");
+        }
 
-	    user user = optionalUser.get();
+        return ResponseEntity.ok("If an account exists, a reset code will be sent.");
+    }
 
-		int otp = secureRandom.nextInt(100000, 1_000_000);
+    public ResponseEntity<String> resetPassword(PasswordDto passwordDto) {
+        if (!passwordDto.getPassword().equals(passwordDto.getConfirmPassword())) {
+            return ResponseEntity.badRequest().body("Passwords do not match.");
+        }
 
-		emailhelper.sendOtp(otp, user.getName(), email);
-		redisService.saveOtp(email, otp);
+        var account = lostfoundrepo.findByEmail(passwordDto.getEmail().trim());
+        if (account.isEmpty()) {
+            return ResponseEntity.badRequest().body("The reset code is invalid or expired.");
+        }
 
-		attributes.addFlashAttribute("pass", "Sent Success");
-		attributes.addFlashAttribute("email", email);
+        user accountUser = account.get();
+        String encryptedPassword = AES.encrypt(passwordDto.getPassword());
+        if (encryptedPassword == null) {
+            return ResponseEntity.internalServerError().body("Unable to update your password.");
+        }
+        long result = redisService.verifyAndConsumeResetCode(accountUser.getId(), passwordDto.getOtp());
+        if (result == -1) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Too many incorrect codes. Request a new code.");
+        }
+        if (result != 1) {
+            return ResponseEntity.badRequest().body("The reset code is invalid or expired.");
+        }
 
-		return "redirect to rest-password page";
-	}
+        accountUser.setPassword(encryptedPassword);
+        accountUser.setConfirmpassword(encryptedPassword);
+        lostfoundrepo.saveAndFlush(accountUser);
+        return ResponseEntity.ok("Your password was updated. You can now sign in.");
+    }
 
-	public String resetPassword(@Valid PasswordDto passwordDto, BindingResult result, RedirectAttributes attributes,
-			ModelMap model) {
-		// Validation errors (form-level)
-				if (result.hasErrors()) {
-					model.put("email", passwordDto.getEmail());
-					return "reset-password";
-				}
-
-				Optional<user> optionalUser = lostfoundrepo.findByEmail(passwordDto.getEmail());
-
-				// Invalid email
-				if (optionalUser.isEmpty()) {
-					attributes.addFlashAttribute("fail", "Invalid Email");
-					return "redirect:/forgot-password";
-				}
-
-				int storedOtp = redisService.getOtp(passwordDto.getEmail());
-
-				// OTP expired
-				if (storedOtp == 0) {
-					attributes.addFlashAttribute("fail", "OTP Expired, Resend Otp and Try Again");
-					attributes.addFlashAttribute("email", passwordDto.getEmail());
-					return "redirect:/reset-password";
-				}
-
-				// OTP mismatch
-				if (passwordDto.getOtp() != storedOtp) {
-					attributes.addFlashAttribute("fail", "Invalid OTP Try Again");
-					attributes.addFlashAttribute("email", passwordDto.getEmail());
-					return "redirect:/reset-password";
-				}
-
-				// OTP success → update password
-				user user = optionalUser.get();
-				user.setPassword(AES.encrypt(passwordDto.getPassword()));
-				lostfoundrepo.save(user);
-
-				attributes.addFlashAttribute("pass", "Password Reset Success");
-				return "Go to main page";
-	}
-	
-	public Object getProfile(HttpSession session) {
+    public Object getProfile(HttpSession session) {
 
 	    user loggedUser = (user) session.getAttribute("user");
 
@@ -636,6 +580,22 @@ public class lostFoundService {
 	        return "Failed to upload profile photo";
 	    }
 	}
+    public Map<String, Long> getAdminStats() {
+        return Map.of(
+                "totalUsers", lostfoundrepo.count(),
+                "totalLostItems", lostrepo.count(),
+                "totalFoundItems", foundrepo.count());
+    }
+
+    public record AdminUser(Integer id, String name, String email, long mobile, String role) {}
+
+    public List<AdminUser> getAdminUsers() {
+        return lostfoundrepo.findAll().stream()
+                .map(account -> new AdminUser(account.getId(), account.getName(), account.getEmail(),
+                        account.getMobile(), account.getRole()))
+                .toList();
+    }
+
 	public Object changePassword(
 	        ChangePasswordDto passwordDto,
 	        HttpSession session) {
@@ -659,9 +619,14 @@ public class lostFoundService {
 	    String decryptedPassword =
 	            AES.decrypt(existingUser.getPassword());
 
-	    if (!decryptedPassword.equals(passwordDto.getCurrentPassword())) {
+	    if (decryptedPassword == null || !decryptedPassword.equals(passwordDto.getCurrentPassword())) {
 	        return "Current password is incorrect";
 	    }
+
+        String newPassword = passwordDto.getNewPassword();
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 8) {
+            return "Your new password must contain at least 8 characters.";
+        }
 
 	    // Check new password and confirm password
 	    if (!passwordDto.getNewPassword()

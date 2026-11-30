@@ -41,9 +41,8 @@ function Register() {
 
         try {
 
-            const response = await api.post("/register", formData);
+            await api.post("/register", formData);
 
-            console.log("Register response:", response.data);
 
             // Save email for OTP page
             localStorage.setItem("registrationEmail", formData.email);
@@ -58,7 +57,6 @@ navigate("/verify-otp", {
 
         } catch (error) {
 
-            console.error("Registration error:", error);
 
             if (error.response) {
                 setError(

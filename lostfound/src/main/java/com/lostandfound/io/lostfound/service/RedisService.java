@@ -2,7 +2,10 @@ package com.lostandfound.io.lostfound.service;
 
 import java.time.Duration;
 
+import java.util.List;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +24,44 @@ public class RedisService{
 	private static final Duration OTP_TTL = Duration.ofMinutes(2);
 	private static final Duration TICKET_TTL = Duration.ofMinutes(15);
 
-	private final RedisTemplate<String, Object> redisTemplate;
+    private final RedisTemplate<String, Object> redisTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
+
+    private static final DefaultRedisScript<Long> ISSUE_RESET_CODE = new DefaultRedisScript<>("""
+        if not redis.call('SET', KEYS[2], '1', 'NX', 'EX', 60) then return 0 end
+        redis.call('HSET', KEYS[1], 'code', ARGV[1], 'attempts', 0)
+        redis.call('EXPIRE', KEYS[1], 120)
+        return 1
+        """, Long.class);
+
+    private static final DefaultRedisScript<Long> VERIFY_RESET_CODE = new DefaultRedisScript<>("""
+        local code = redis.call('HGET', KEYS[1], 'code')
+        if not code then return 0 end
+        if code == ARGV[1] then
+            redis.call('DEL', KEYS[1])
+            return 1
+        end
+        if redis.call('HINCRBY', KEYS[1], 'attempts', 1) >= 5 then
+            redis.call('DEL', KEYS[1])
+            return -1
+        end
+        return -2
+        """, Long.class);
+
+    private String resetCodeKey(int userId) {
+        return "password-reset:{" + userId + "}:code";
+    }
+
+    public boolean issueResetCode(int userId, int otp) {
+        return Long.valueOf(1).equals(stringRedisTemplate.execute(ISSUE_RESET_CODE,
+                List.of(resetCodeKey(userId), "password-reset:{" + userId + "}:cooldown"),
+                Integer.toString(otp)));
+    }
+
+    public long verifyAndConsumeResetCode(int userId, int otp) {
+        return stringRedisTemplate.execute(VERIFY_RESET_CODE, List.of(resetCodeKey(userId)),
+                Integer.toString(otp));
+    }
 
 	
 	@Async

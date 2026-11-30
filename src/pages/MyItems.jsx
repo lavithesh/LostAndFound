@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import ReportPhoto from "../components/ReportPhoto";
 import { getMyLostItems, deleteLostItem } from "../services/lostItemService";
 import { getMyFoundItems,deleteFoundItem} from "../services/foundItemService";
 import { useNavigate } from "react-router-dom";
@@ -14,38 +15,36 @@ function MyItems() {
     const navigate = useNavigate();
 
     useEffect(() => {
+        const loadMyItems = async () => {
+
+            try {
+
+
+                const [lostResponse, foundResponse] = await Promise.all([
+                    getMyLostItems(),
+                    getMyFoundItems()
+                ]);
+
+                setLostItems(lostResponse.data);
+                setFoundItems(foundResponse.data);
+
+            } catch (error) {
+
+                console.error("Error loading my items:", error);
+
+                setError(
+                    "Unable to load your items. Please try again."
+                );
+
+            } finally {
+
+                setLoading(false);
+
+            }
+        };
+
         loadMyItems();
     }, []);
-
-    const loadMyItems = async () => {
-
-        try {
-
-            setLoading(true);
-            setError("");
-
-            const [lostResponse, foundResponse] = await Promise.all([
-                getMyLostItems(),
-                getMyFoundItems()
-            ]);
-
-            setLostItems(lostResponse.data);
-            setFoundItems(foundResponse.data);
-
-        } catch (error) {
-
-            console.error("Error loading my items:", error);
-
-            setError(
-                "Unable to load your items. Please try again."
-            );
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
 
     const handleDeleteFoundItem = async (id) => {
 
@@ -149,6 +148,7 @@ function MyItems() {
                     <span>←</span>
                     Back to Dashboard
                 </Link>
+                <Link className="theme-button theme-button-quiet my-requests-link" to="/my-claims">My outgoing requests</Link>
 
 
                 {/* Header */}
@@ -303,9 +303,7 @@ function MyItems() {
                                     </div>
 
 
-                                    <div className="item-card-icon">
-                                        🔎
-                                    </div>
+                                    <ReportPhoto image={item.image} alt={item.itemName} />
 
 
                                     <h3>
@@ -334,6 +332,8 @@ function MyItems() {
 
 
                                     <div className="item-card-actions">
+                                        <Link className="theme-button theme-button-quiet"
+                                            to={"/item/lost/" + item.id + "#request-contact"}>View requests</Link>
 
                                         <button
                                             className="item-edit-button"
@@ -440,9 +440,7 @@ function MyItems() {
                                     </div>
 
 
-                                    <div className="item-card-icon found-card-icon">
-                                        📦
-                                    </div>
+                                    <ReportPhoto image={item.image} alt={item.itemName} />
 
 
                                     <h3>
@@ -471,6 +469,8 @@ function MyItems() {
 
 
                                     <div className="item-card-actions">
+                                        <Link className="theme-button theme-button-quiet"
+                                            to={"/item/found/" + item.id + "#request-contact"}>View requests</Link>
 
                                         <button
                                             className="item-edit-button"

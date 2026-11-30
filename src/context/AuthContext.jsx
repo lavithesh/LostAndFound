@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import api from "../services/api";
 
 const AuthContext = createContext();
@@ -8,28 +8,16 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        checkSession();
+    const checkSession = useCallback(() => {
+        return api.get("/session")
+            .then((response) => setUser(response.data))
+            .catch(() => setUser(null))
+            .finally(() => setLoading(false));
     }, []);
 
-    const checkSession = async () => {
-
-        try {
-
-            const response = await api.get("/session");
-
-            setUser(response.data);
-
-        } catch (error) {
-
-            setUser(null);
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
+    useEffect(() => {
+        checkSession();
+    }, [checkSession]);
 
     const logout = async () => {
 
@@ -62,6 +50,7 @@ export function AuthProvider({ children }) {
     );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- The hook shares this provider’s context.
 export function useAuth() {
     return useContext(AuthContext);
 }

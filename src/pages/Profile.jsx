@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import api from "../services/api";
+import api, { apiBaseUrl } from "../services/api";
 
 function Profile() {
   const { user, setUser } = useAuth();
@@ -21,34 +21,22 @@ function Profile() {
     confirmPassword: "",
   });
 
-  const [formData, setFormData] = useState({
-    name: "",
-    mobile: "",
-    profilePhoto: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: "",
-  });
-
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        name: user.name || "",
-        mobile: user.mobile || "",
-        profilePhoto: user.profilePhoto || "",
-        address: user.address || "",
-        city: user.city || "",
-        state: user.state || "",
-        pincode: user.pincode || "",
-      });
-    }
-  }, [user]);
+  const [edits, setEdits] = useState({});
+  const formData = {
+    name: user?.name || "",
+    mobile: user?.mobile || "",
+    profilePhoto: user?.profilePhoto || "",
+    address: user?.address || "",
+    city: user?.city || "",
+    state: user?.state || "",
+    pincode: user?.pincode || "",
+    ...edits,
+  };
 
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setFormData((previousData) => ({
+    setEdits((previousData) => ({
       ...previousData,
       [name]: value,
     }));
@@ -82,7 +70,6 @@ function Profile() {
         confirmPassword: "",
       });
     } catch (error) {
-      console.error("Error changing password:", error);
 
       setPasswordError(error.response?.data || "Failed to change password.");
     } finally {
@@ -141,6 +128,7 @@ function Profile() {
 
       setUser(response.data);
 
+      setEdits({});
       setIsEditing(false);
 
       alert("Profile updated successfully!");
@@ -202,7 +190,7 @@ function Profile() {
             <div className="profile-avatar">
               {user.profilePhoto ? (
                 <img
-                  src={`http://localhost:9000${user.profilePhoto}`}
+                  src={`${apiBaseUrl}${user.profilePhoto}`}
                   alt="Profile"
                 />
               ) : (
@@ -371,16 +359,7 @@ function Profile() {
                     className="profile-cancel-button"
                     onClick={() => {
                       setIsEditing(false);
-
-                      setFormData({
-                        name: user.name || "",
-                        mobile: user.mobile || "",
-                        profilePhoto: user.profilePhoto || "",
-                        address: user.address || "",
-                        city: user.city || "",
-                        state: user.state || "",
-                        pincode: user.pincode || "",
-                      });
+                      setEdits({});
                     }}
                     disabled={saving}
                   >

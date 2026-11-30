@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import "./ResetPassword.css";
 
 function ResetPassword() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [searchParams] = useSearchParams();
 
-  const [email, setEmail] = useState(searchParams.get("email") || "");
+  const [email, setEmail] = useState(state?.email || searchParams.get("email") || "");
+  const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -17,11 +19,16 @@ function ResetPassword() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setMessage("");
+    if (loading || message) return;
     setError("");
 
     if (!email.trim() || !password || !confirmPassword) {
       setError("Please fill in all fields.");
+      return;
+    }
+
+    if (!/^[1-9][0-9]{5}$/.test(otp)) {
+      setError("Enter the six-digit code from your email.");
       return;
     }
 
@@ -40,23 +47,21 @@ function ResetPassword() {
 
       const formData = new URLSearchParams();
       formData.append("email", email.trim());
+      formData.append("otp", otp);
       formData.append("password", password);
       formData.append("confirmPassword", confirmPassword);
 
-      const response = await api.post("/reset-password", formData, {
+      await api.post("/reset-password", formData, {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
         },
       });
 
-      setMessage(
-        typeof response.data === "string"
-          ? response.data
-          : "Your password reset request was completed."
-      );
-
+      setMessage("Your password was updated. You can now sign in.");
+      setOtp("");
+      setPassword("");
+      setConfirmPassword("");
     } catch (err) {
-      console.error("Reset password error:", err);
 
       setError(
         typeof err.response?.data === "string"
@@ -84,7 +89,9 @@ function ResetPassword() {
         <h1>Reset your password</h1>
 
         <p className="reset-description">
-          Create a new password for your Lost &amp; Found account.
+          {state?.codeRequested
+            ? "If an account exists, check your email for a six-digit reset code."
+            : "Enter the code from your email to choose a new password."}
         </p>
 
         {error && (
@@ -108,61 +115,77 @@ function ResetPassword() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="reset-email">Email address</label>
-          <input
-            id="reset-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            required
-          />
-
-          <label htmlFor="reset-password">New password</label>
-          <input
-            id="reset-password"
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your new password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-          />
-
-          <label htmlFor="reset-confirm-password">
-            Confirm new password
-          </label>
-          <input
-            id="reset-confirm-password"
-            type={showPassword ? "text" : "password"}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter your new password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-          />
-
-          <label className="reset-show-password">
+        {!message && (
+          <form onSubmit={handleSubmit}>
+            <label htmlFor="reset-email">Email address</label>
             <input
-              type="checkbox"
-              checked={showPassword}
-              onChange={(e) => setShowPassword(e.target.checked)}
+              id="reset-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
             />
-            Show passwords
-          </label>
 
-          <button
-            type="submit"
-            className="reset-submit"
-            disabled={loading}
-          >
-            {loading ? "Resetting password..." : "Update password →"}
-          </button>
-        </form>
+            <label htmlFor="reset-otp">Six-digit code</label>
+            <input
+              id="reset-otp"
+              type="text"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              minLength={6}
+              maxLength={6}
+              required
+            />
+
+            <label htmlFor="reset-password">New password</label>
+            <input
+              id="reset-password"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your new password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+
+            <label htmlFor="reset-confirm-password">
+              Confirm new password
+            </label>
+            <input
+              id="reset-confirm-password"
+              type={showPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter your new password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+
+            <label className="reset-show-password">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+              />
+              Show passwords
+            </label>
+
+            <button
+              type="submit"
+              className="reset-submit"
+              disabled={loading}
+            >
+              {loading ? "Resetting password..." : "Update password →"}
+            </button>
+            <Link to="/forgot-password">Request a new code</Link>
+          </form>
+        )}
       </div>
     </div>
   );

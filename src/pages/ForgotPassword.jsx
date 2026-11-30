@@ -8,13 +8,12 @@ function ForgotPassword() {
 
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setMessage("");
+    if (loading) return;
     setError("");
 
     if (!email.trim()) {
@@ -25,7 +24,7 @@ function ForgotPassword() {
     try {
       setLoading(true);
 
-      const response = await api.post(
+      await api.post(
         "/forgot-password",
         new URLSearchParams({ email: email.trim() }),
         {
@@ -35,14 +34,8 @@ function ForgotPassword() {
         }
       );
 
-      const result =
-        typeof response.data === "string"
-          ? response.data
-          : "Please check your email for the next steps.";
-
-      setMessage(result);
+      navigate("/reset-password", { state: { email: email.trim(), codeRequested: true } });
     } catch (err) {
-      console.error("Forgot password error:", err);
 
       setError(
         typeof err.response?.data === "string"
@@ -70,19 +63,13 @@ function ForgotPassword() {
         <h1>Forgot your password?</h1>
 
         <p className="forgot-description">
-          Enter the email address associated with your account.
-          We’ll help you reset your password.
+          Enter the email address associated with your account. We’ll help you
+          reset your password.
         </p>
 
         {error && (
           <div className="forgot-message error" role="alert">
             {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="forgot-message success" role="status">
-            {message}
           </div>
         )}
 
@@ -99,12 +86,8 @@ function ForgotPassword() {
             required
           />
 
-          <button
-            type="submit"
-            className="forgot-submit"
-            disabled={loading}
-          >
-            {loading ? "Processing..." : "Reset password →"}
+          <button type="submit" className="forgot-submit" disabled={loading}>
+            {loading ? "Processing..." : "Send reset code →"}
           </button>
         </form>
 

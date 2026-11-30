@@ -5,6 +5,8 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
 import "./index.css";
+import "./polished-ui.css";
+import "./report-ui.css";
 
 createRoot(document.getElementById("root")).render(
     <StrictMode>

@@ -13,39 +13,28 @@ function AdminUsers() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
 
-  const fetchUsers = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-
-    setError("");
-
-    try {
-      const response = await api.get("/admin/users");
-
-      if (!Array.isArray(response.data)) {
-        throw new Error("Unexpected user data received from the server.");
-      }
-
-      setUsers(response.data);
-    } catch (err) {
-      console.error("Failed to load users:", err);
-
-      setError(
-        err.response?.status === 403
-          ? "Admin access required."
-          : err.response?.status === 401
-            ? "Please log in again."
-            : err.message === "Unexpected user data received from the server."
-              ? err.message
+  const fetchUsers = useCallback(() => {
+    return api.get("/admin/users")
+      .then((response) => {
+        if (!Array.isArray(response.data)) {
+          setError("Unexpected user data received from the server.");
+          return;
+        }
+        setUsers(response.data);
+      })
+      .catch((err) => {
+        setError(
+          err.response?.status === 403
+            ? "Admin access required."
+            : err.response?.status === 401
+              ? "Please log in again."
               : "Unable to load users."
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+        );
+      })
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -115,7 +104,11 @@ function AdminUsers() {
 
           <button
             type="button"
-            onClick={() => fetchUsers(true)}
+            onClick={() => {
+              setRefreshing(true);
+              setError("");
+              fetchUsers();
+            }}
             disabled={loading || refreshing}
           >
             {refreshing ? "Refreshing..." : "↻ Refresh"}
@@ -127,7 +120,11 @@ function AdminUsers() {
         ) : error ? (
           <div>
             <p className="admin-users-error" role="alert">{error}</p>
-            <button type="button" onClick={() => fetchUsers()}>
+            <button type="button" onClick={() => {
+              setLoading(true);
+              setError("");
+              fetchUsers();
+            }}>
               Try again
             </button>
           </div>

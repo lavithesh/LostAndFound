@@ -1,8 +1,12 @@
 package com.lostandfound.io.lostfound.controller;
 
+import java.util.function.Supplier;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.ui.ModelMap;
+import org.springframework.http.MediaType;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.lostandfound.io.lostfound.dto.PasswordDto;
@@ -26,10 +29,23 @@ import com.lostandfound.io.lostfound.dto.ChangePasswordDto;
 
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-@CrossOrigin(origins = "http://localhost:5173")
 @RestController
 public class lostFoundController {
 	private lostFoundService service;
+
+    private ResponseEntity<?> reportResponse(Object result) {
+        if (!(result instanceof String message)) {
+            return ResponseEntity.ok(result);
+        }
+        HttpStatus status = switch (message) {
+            case "User is not logged in" -> HttpStatus.UNAUTHORIZED;
+            case "You are not authorized to update this item" -> HttpStatus.FORBIDDEN;
+            case "Item not found" -> HttpStatus.NOT_FOUND;
+            case "Failed to upload image" -> HttpStatus.INTERNAL_SERVER_ERROR;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+        return ResponseEntity.status(status).body(message);
+    }
 
 	
 	public lostFoundController(lostFoundService service) {
@@ -53,32 +69,9 @@ public class lostFoundController {
 
 	    Object result = service.addLostItem(lostitem, image, session);
 
-	    if (result instanceof String) {
+	    return reportResponse(result);
+    }
 
-	        String message = (String) result;
-
-	        if (message.equals("User is not logged in")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(message);
-	        }
-
-	        if (message.equals("Please select a valid image")) {
-	            return ResponseEntity
-	                    .badRequest()
-	                    .body(message);
-	        }
-
-	        if (message.equals("Failed to upload image")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                    .body(message);
-	        }
-	    }
-
-	    return ResponseEntity.ok(result);
-	}
-	
 	@DeleteMapping("/lostItem/{id}")
 	public ResponseEntity<?> delLostItem(
 	        @PathVariable int id,
@@ -107,7 +100,7 @@ public class lostFoundController {
 	    return ResponseEntity.ok(result);
 	}
 	
-	@PutMapping("/lostItem/{id}")
+	@PutMapping(value = "/lostItem/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<?> upLostItem(
 	        @RequestBody lostItem lostitem,
 	        @PathVariable int id,
@@ -115,35 +108,21 @@ public class lostFoundController {
 
 	    Object result = service.upLostItem(lostitem, id, session);
 
-	    if (result instanceof String) {
+	    return reportResponse(result);
+    }
 
-	        String message = (String) result;
+    @PutMapping(value = "/lostItem/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> updateLostReport(
+            @ModelAttribute lostItem report, @PathVariable int id,
+            @RequestParam(value = "imageFile", required = false) MultipartFile file,
+            @RequestParam(defaultValue = "false") boolean removeImage, HttpSession session) {
+        report.setImage(null);
+        return reportResponse(service.upLostItem(report, id, session, file, !removeImage));
+    }
 
-	        if (message.equals("User is not logged in")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(message);
-	        }
-
-	        if (message.equals("You are not authorized to update this item")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.FORBIDDEN)
-	                    .body(message);
-	        }
-
-	        if (message.equals("Item not found")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.NOT_FOUND)
-	                    .body(message);
-	        }
-	    }
-
-	    return ResponseEntity.ok(result);
-	}
-	
 	@GetMapping("/lostItem/{id}")
-	public Object getByIdLostItem(@PathVariable int id) {
-		return service.getByIdLostItem(id);
+	public ResponseEntity<lostItem> getByIdLostItem(@PathVariable int id) {
+		return ResponseEntity.of(service.getByIdLostItem(id));
 	}
 	
 	@GetMapping("/my-lost-items")
@@ -177,31 +156,9 @@ public class lostFoundController {
 
 	    Object result = service.addFoundItem(founditem, image, session);
 
-	    if (result instanceof String) {
+	    return reportResponse(result);
+    }
 
-	        String message = (String) result;
-
-	        if (message.equals("User is not logged in")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(message);
-	        }
-
-	        if (message.equals("Please select a valid image")) {
-	            return ResponseEntity
-	                    .badRequest()
-	                    .body(message);
-	        }
-
-	        if (message.equals("Failed to upload image")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                    .body(message);
-	        }
-	    }
-
-	    return ResponseEntity.ok(result);
-	}
 	@DeleteMapping("/foundItem/{id}")
 	public ResponseEntity<?> delFoundItem(
 	        @PathVariable int id,
@@ -229,7 +186,7 @@ public class lostFoundController {
 
 	    return ResponseEntity.ok(result);
 	}
-	@PutMapping("/foundItem/{id}")
+	@PutMapping(value = "/foundItem/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<?> upFoundItem(
 	        @RequestBody foundItem founditem,
 	        @PathVariable int id,
@@ -237,35 +194,21 @@ public class lostFoundController {
 
 	    Object result = service.upFoundItem(founditem, id, session);
 
-	    if (result instanceof String) {
+	    return reportResponse(result);
+    }
 
-	        String message = (String) result;
+    @PutMapping(value = "/foundItem/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> updateFoundReport(
+            @ModelAttribute foundItem report, @PathVariable int id,
+            @RequestParam(value = "imageFile", required = false) MultipartFile file,
+            @RequestParam(defaultValue = "false") boolean removeImage, HttpSession session) {
+        report.setImage(null);
+        return reportResponse(service.upFoundItem(report, id, session, file, !removeImage));
+    }
 
-	        if (message.equals("User is not logged in")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(message);
-	        }
-
-	        if (message.equals("You are not authorized to update this item")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.FORBIDDEN)
-	                    .body(message);
-	        }
-
-	        if (message.equals("Item not found")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.NOT_FOUND)
-	                    .body(message);
-	        }
-	    }
-
-	    return ResponseEntity.ok(result);
-	}
-	
 	@GetMapping("/foundItem/{id}")
-	public Object getByIdFoundItem(@PathVariable int id) {
-		return service.getByIdFoundItem(id);
+	public ResponseEntity<foundItem> getByIdFoundItem(@PathVariable int id) {
+		return ResponseEntity.of(service.getByIdFoundItem(id));
 	}
 	
 	@GetMapping("/my-found-items")
@@ -299,6 +242,27 @@ public class lostFoundController {
 	    return ResponseEntity.ok(result);
 	}
 	
+    @GetMapping("/admin/dashboard/stats")
+    public ResponseEntity<?> getAdminStats(HttpSession session) {
+        return adminResponse(session, service::getAdminStats);
+    }
+
+    @GetMapping("/admin/users")
+    public ResponseEntity<?> getAdminUsers(HttpSession session) {
+        return adminResponse(session, service::getAdminUsers);
+    }
+
+    private ResponseEntity<?> adminResponse(HttpSession session, Supplier<?> response) {
+        user account = (user) session.getAttribute("user");
+        if (account == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Sign in to continue.");
+        }
+        if (!"ADMIN".equals(account.getRole())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Administrator access is required.");
+        }
+        return ResponseEntity.ok(response.get());
+    }
+
 	@GetMapping("/session")
 	public ResponseEntity<?> getSessionUser(HttpSession session) {
 
@@ -332,17 +296,25 @@ public class lostFoundController {
 	}
 	
 	@PostMapping("/forgot-password")
-	public String forgotPassword(@RequestParam String email, RedirectAttributes attributes) {
-		return service.forgotPassword(email, attributes);
-	}
+    public ResponseEntity<String> forgotPassword(
+            @RequestParam @NotBlank(message = "Enter your email address.")
+            @Email(message = "Enter a valid email address.") String email) {
+        return service.forgotPassword(email);
+    }
 
-	@PostMapping("/reset-password")
-	public String resetPassword(@Valid PasswordDto passwordDto, BindingResult result, ModelMap model,
-			RedirectAttributes attributes) {
-		return service.resetPassword(passwordDto, result, attributes, model);
-	}
-	
-	@GetMapping("/profile")
+    @PostMapping(value = "/reset-password", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    public ResponseEntity<String> resetPassword(@Valid @ModelAttribute PasswordDto passwordDto,
+            BindingResult result) {
+        if (result.hasFieldErrors("otp")) {
+            return ResponseEntity.badRequest().body("Enter the six-digit code.");
+        }
+        if (result.hasErrors()) {
+            return ResponseEntity.badRequest().body(result.getAllErrors().get(0).getDefaultMessage());
+        }
+        return service.resetPassword(passwordDto);
+    }
+
+    @GetMapping("/profile")
 	public ResponseEntity<?> getProfile(HttpSession session) {
 
 	    Object result = service.getProfile(session);
@@ -439,7 +411,8 @@ public class lostFoundController {
 	                    .body(message);
 	        }
 
-	        if (message.equals("New passwords do not match")) {
+	        if (message.equals("New passwords do not match")
+                || message.equals("Your new password must contain at least 8 characters.")) {
 	            return ResponseEntity
 	                    .status(HttpStatus.BAD_REQUEST)
 	                    .body(message);

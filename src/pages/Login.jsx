@@ -1,210 +1,71 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
+import heroImage from "../assets/lost-found-editorial.jpg";
 
 function Login() {
   const navigate = useNavigate();
+  const returnTo = useLocation().state?.returnTo;
   const { setUser } = useAuth();
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-
+  async function handleLogin(event) {
+    event.preventDefault();
+    if (loading) return;
+    const fields = new FormData(event.currentTarget);
+    setLoading(true);
     setError("");
-
-    if (!email || !password) {
-      setError("Please enter email and password.");
-      return;
-    }
-
     try {
-      setLoading(true);
-
-      const response = await api.post("/login", {
-        email: email,
-        password: password,
+      const { data } = await api.post("/login", {
+        email: fields.get("email").trim(),
+        password: fields.get("password"),
       });
-
-      console.log("Login response:", response.data);
-
-      setUser(response.data);
-      const role = response.data.role?.toUpperCase();
-
-      if (role === "ADMIN") {           
-        navigate("/admin-dashboard");
-      } else {
-        navigate("/dashboard");
-      }
-    } catch (err) {
-      console.error("Login error:", err);
-
-      setError(
-        typeof err.response?.data === "string"
-          ? err.response.data
-          : "Invalid email or password."
-      );
+      setUser(data);
+      const reportLink = typeof returnTo === "string" &&
+        /^\/item\/(lost|found)\/\d+#request-contact$/.test(returnTo);
+      navigate(reportLink ? returnTo : data.role === "ADMIN" ? "/admin-dashboard" : "/dashboard",
+        { replace: true });
+    } catch (failure) {
+      setError(failure.response?.status === 401 ? "The email or password is incorrect."
+        : "Sign-in is unavailable. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="login-page">
-      {/* LEFT BRAND SECTION */}
-
-      <div className="login-brand">
-        <div className="brand-content">
-          <div className="brand-logo">🔎</div>
-
-          <h1>
-            Lost<span>&</span>Found
-          </h1>
-
-          <p>Helping people reconnect with the things that matter most.</p>
-
-          <div className="brand-features">
-            <div>
-              <span>✓</span>
-              Report lost items
-            </div>
-
-            <div>
-              <span>✓</span>
-              Find missing belongings
-            </div>
-
-            <div>
-              <span>✓</span>
-              Connect with your community
-            </div>
-          </div>
+    <main className="sign-in-page">
+      <div className="sign-in-layout">
+        <div className="sign-in-art">
+          <img src={heroImage} alt="" />
         </div>
-      </div>
-
-      {/* RIGHT LOGIN SECTION */}
-
-      <div className="login-section">
-        <div className="login-card">
-          <button className="login-back" onClick={() => navigate("/")}>
-            ← Back to home
-          </button>
-
-          <div className="login-heading">
-            <span className="welcome-badge">Welcome back</span>
-
-            <h2>Sign in to your account</h2>
-
-            <p>Enter your details to continue.</p>
-          </div>
-
-          {/* ERROR */}
-
-          {error && (
-            <div className="login-error">
-              <span>⚠</span>
-
-              <div>{error}</div>
-            </div>
-          )}
-
+        <section className="sign-in-panel" aria-labelledby="sign-in-title">
+          <Link className="report-back" to="/">← Home</Link>
+          <h1 id="sign-in-title">Sign in</h1>
+          <p>Manage reports and contact requests from your account.</p>
           <form onSubmit={handleLogin}>
-            {/* EMAIL */}
-
-            <div className="premium-input">
-              <label>Email address</label>
-
-              <div className="input-wrapper">
-                <span className="input-icon">✉</span>
-
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
-              </div>
-            </div>
-
-            {/* PASSWORD */}
-
-            <div className="premium-input">
-              <div className="password-label">
-                <label>Password</label>
-
-                <button
-                  type="button"
-                  onClick={() => navigate("/forgot-password")}
-                >
-                  Forgot password?
-                </button>
-              </div>
-
-              <div className="input-wrapper">
-                <span className="input-icon">🔒</span>
-
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                />
-
-                <button
-                  type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? "🙈" : "👁"}
+            <label>Email address <input type="email" name="email" autoComplete="email" required /></label>
+            <div className="sign-in-password">
+              <label htmlFor="sign-in-password">Password</label>
+              <Link to="/forgot-password">Forgot password?</Link>
+              <div>
+                <input id="sign-in-password" name="password" autoComplete="current-password"
+                  type={showPassword ? "text" : "password"} required />
+                <button type="button" onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
-
-            {/* LOGIN BUTTON */}
-
-            <button
-              type="submit"
-              className="premium-login-button"
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <span className="login-spinner"></span>
-                  Signing in...
-                </>
-              ) : (
-                <>
-                  Sign in
-                  <span>→</span>
-                </>
-              )}
-            </button>
+            {error && <p className="report-form-error" role="alert">{error}</p>}
+            <button type="submit" className="theme-button" disabled={loading}>{loading ? "Signing in…" : "Sign in"}</button>
           </form>
-
-          {/* REGISTER */}
-
-          <div className="register-line">
-            <span>Don't have an account?</span>
-
-            <button onClick={() => navigate("/register")}>
-              Create account
-            </button>
-          </div>
-
-          <div className="login-security">
-            🔐 Your information is securely protected
-          </div>
-        </div>
+          <p>New to Lost & Found? <Link to="/register">Create an account</Link></p>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
 

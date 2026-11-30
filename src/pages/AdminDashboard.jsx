@@ -6,7 +6,7 @@ import "./AdminDashboard.css";
 
 function AdminDashboard() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -25,9 +25,7 @@ function AdminDashboard() {
       } catch (error) {
         console.error("Failed to load dashboard statistics:", error);
         setStatsError(
-          error.response?.data instanceof String
-            ? error.response.data
-            : typeof error.response?.data === "string"
+          typeof error.response?.data === "string"
             ? error.response.data
             : "Unable to load dashboard statistics."
         );
@@ -40,13 +38,8 @@ function AdminDashboard() {
   }, []);
 
   const handleLogout = async () => {
-    try {
-      await api.post("/logout");
-      navigate("/login", { replace: true });
-      window.location.reload();
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
+    await logout();
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -79,6 +72,13 @@ function AdminDashboard() {
 
         <button className="admin-nav" onClick={() => navigate("/profile")}>
           <span>♙</span> My Profile
+        </button>
+
+        <button className="admin-nav" onClick={() => navigate("/admin-items")}>
+          Manage item reports
+        </button>
+        <button className="admin-nav" onClick={() => navigate("/admin-claims")}>
+          Review item requests
         </button>
 
         <div className="admin-sidebar-bottom">
@@ -132,19 +132,19 @@ function AdminDashboard() {
             <article className="admin-stat-card">
               <div className="admin-stat-icon purple">♙</div>
               <p>Total registered users</p>
-              <h3>{statsLoading ? "Loading..." : stats.totalUsers}</h3>
+              <h3>{statsLoading ? "Loading..." : statsError ? "—" : stats.totalUsers}</h3>
             </article>
 
             <article className="admin-stat-card">
               <div className="admin-stat-icon orange">⌕</div>
               <p>Total lost items</p>
-              <h3>{statsLoading ? "Loading..." : stats.totalLostItems}</h3>
+              <h3>{statsLoading ? "Loading..." : statsError ? "—" : stats.totalLostItems}</h3>
             </article>
 
             <article className="admin-stat-card">
               <div className="admin-stat-icon green">✓</div>
               <p>Total found items</p>
-              <h3>{statsLoading ? "Loading..." : stats.totalFoundItems}</h3>
+              <h3>{statsLoading ? "Loading..." : statsError ? "—" : stats.totalFoundItems}</h3>
             </article>
           </div>
 

@@ -1,0 +1,69 @@
+.item-workflow {
+  max-width: 800px;
+  margin: 2rem auto;
+  padding: 0 1rem 3rem;
+}
+
+.workflow-card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #162235;
+}
+
+.workflow-card textarea {
+  display: block;
+  width: 100%;
+  min-height: 6rem;
+  padding: .5rem;
+  margin: .5rem 0;
+  font: inherit;
+}
+
+.workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.workflow-card button {
+  padding: .5rem .85rem;
+  background: #164d74;
+  color: #fff;
+  border: 0;
+  border-radius: .4rem;
+  cursor: pointer;
+}
+
+.workflow-card button:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+.workflow-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-report-management { max-width: 980px; }
+.admin-report-row.workflow-card { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); gap: 1.1rem; align-items: center; }
+.admin-report-photo { display: block; overflow: hidden; border-radius: 10px; }
+.admin-report-photo .report-photo { height: 135px; }
+.admin-report-info { min-width: 0; overflow-wrap: anywhere; }
+.approved-contact { margin-top: 1rem; padding: 1rem; border: 1px solid #b9cfc0; border-radius: 10px; background: #edf4ee; }
+.approved-contact h3 { margin: 0; font-size: 1rem; }
+.approved-contact dl { display: grid; gap: .6rem; }
+.approved-contact dt { color: #536960; font-size: .8rem; }
+.approved-contact dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .admin-report-row.workflow-card { grid-template-columns: 1fr; }
+}
+.claim-review-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 1rem; margin: 1rem 0; }
+.claim-review-details section { padding: .85rem; border: 1px solid #dce4da; border-radius: 10px; overflow-wrap: anywhere; }
+.claim-review-details dl { display: grid; gap: .5rem; margin-top: .65rem; }
+.claim-review-details dt { font-size: .8rem; color: #536960; }
+.claim-review-details dd { margin: 0; }
+.claim-review-details .report-photo { height: 115px; margin-top: .55rem; border-radius: 8px; }

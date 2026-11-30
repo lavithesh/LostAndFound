@@ -22,6 +22,8 @@ import EditFoundItem from "./pages/EditFoundItem";
 import Profile from "./pages/Profile";
 import ItemDetails from "./pages/ItemDetails";
 import AdminUsers from "./pages/AdminUsers";
+import AdminItems from "./pages/AdminItems";
+import ItemClaims from "./pages/ItemClaims";
 
 function App() {
   return (
@@ -33,8 +35,8 @@ function App() {
 
         <Route path="/lost-items" element={<LostItems />} />
         <Route path="/found-items" element={<FoundItems />} />
-        <Route path="/item/lost/:id" element={<ItemDetails />} />
-        <Route path="/item/found/:id" element={<ItemDetails />} />
+        <Route path="/item/lost/:id" element={<ItemDetails type="lost" />} />
+        <Route path="/item/found/:id" element={<ItemDetails type="found" />} />
         
 
         <Route path="/login" element={<Login />} />
@@ -123,6 +125,9 @@ function App() {
           </AdminRoute>
         }
       />
+        <Route path="/my-claims" element={<ProtectedRouter><ItemClaims /></ProtectedRouter>} />
+        <Route path="/admin-claims" element={<AdminRoute><ItemClaims admin /></AdminRoute>} />
+        <Route path="/admin-items" element={<AdminRoute><AdminItems /></AdminRoute>} />
       </Routes>
 
     

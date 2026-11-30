@@ -46,7 +46,7 @@ function VerifyOtp() {
             }, 1500);
 
         } catch (err) {
-            console.error(err);
+
 
             setError(
                 err.response?.data ||
@@ -74,7 +74,7 @@ function VerifyOtp() {
             setMessage("A new OTP has been sent to your email.");
 
         } catch (err) {
-            console.error(err);
+
 
             setError(
                 err.response?.data ||

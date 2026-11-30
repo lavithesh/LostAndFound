@@ -1,26 +1,29 @@
 package com.lostandfound.io.lostfound.dto;
 
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import lombok.Data;
 @Data
 public class PasswordDto {
 
 	
-	@DecimalMin(value = "100000", message = "* Invalid OTP")
-	@DecimalMax(value = "999999", message = "* Invalid OTP")
-	private Integer otp;
+    @NotNull(message = "Enter the six-digit code.")
+    @Min(value = 100000, message = "Enter the six-digit code.")
+    @Max(value = 999999, message = "Enter the six-digit code.")
+    private Integer otp;
 
-	@Pattern(
-		regexp = "^.*(?=.{8,})(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=]).*$",
-		message = "* Select a Stronger Password"
-	)
-	private String password;
+    @NotBlank(message = "Enter a new password.")
+    @Size(min = 8, message = "Your password must contain at least 8 characters.")
+    private String password;
 
-	@NotBlank(message = "* Email is Required")
-	@Email(message = "* Enter Proper Email")
+    @NotBlank(message = "Confirm your new password.")
+    private String confirmPassword;
+
+	@NotBlank(message = "Enter your email address.")
+	@Email(message = "Enter a valid email address.")
 	private String email;
 }
