@@ -15,6 +15,8 @@ RUN groupadd --gid 10001 lostfound \
 COPY --from=build /build/app.jar /app/app.jar
 
 ENV PORT=10000
+ENV APP_CORS_ALLOWED_ORIGIN=https://lost-and-found-lime-phi.vercel.app
+ENV APP_PUBLIC_URL=https://lost-and-found-lime-phi.vercel.app
 EXPOSE 10000
 USER 10001:10001
 ENTRYPOINT ["sh", "-c", "exec java -jar /app/app.jar --server.address=0.0.0.0 --server.port=${PORT}"]
