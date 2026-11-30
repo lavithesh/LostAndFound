@@ -21,6 +21,16 @@ Set the following variables in the environment that launches Spring Boot. Use a 
 
 From the repository root, start the frontend with `npm ci` followed by `npm run dev`. From the `lostfound` directory, start Spring Boot with `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS and Linux.
 
+## Deploy the backend to Render
+
+Create a Docker Web Service connected to the GitHub repository. Set the branch to `main`, the root directory to `lostfound`, and the Dockerfile path to `./Dockerfile`. Leave the Docker command blank. The container listens on Render's `PORT`, which defaults to `10000`.
+
+Set your hosted MySQL, Redis, and SMTP settings using the environment variables listed above. Set `APP_CORS_ALLOWED_ORIGIN` and `APP_PUBLIC_URL` to your deployed frontend origin. Build the frontend with `VITE_API_BASE_URL` set to the Render backend URL. Provision the MySQL schema and apply the claims migration before starting the backend with schema validation.
+
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as Render environment variables for admin bootstrapping. If the frontend and API run on different sites over HTTPS, set `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none` and `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` so the browser can send the session cookie on credentialed requests.
+
+For persistent uploads, mount a disk at `/app/uploads` and make it writable by container UID and GID `10001`. Copy any existing item and profile images to the corresponding directories on that disk if you are migrating existing reports. Render's free web services do not support persistent disks and block SMTP port `587`, which this application's Gmail configuration uses.
+
 ## Item requests and moderation
 
 Run `lostfound/db/item-claims.sql` once on the application MySQL database before deploying with schema validation. The migration creates one table and keeps existing report tables intact.

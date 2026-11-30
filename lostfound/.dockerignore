@@ -1,0 +1,11 @@
+*
+!pom.xml
+!src/
+!src/main/
+!src/main/**
+!Dockerfile
+!.dockerignore
+
+# Keep any machine-local Spring overrides out of the build context.
+src/main/resources/application-local.*
+src/main/resources/application-secrets.*
