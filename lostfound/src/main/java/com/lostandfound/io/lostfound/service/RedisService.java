@@ -6,7 +6,6 @@ import java.util.List;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.lostandfound.io.lostfound.entity.user;
@@ -64,13 +63,11 @@ public class RedisService{
     }
 
 	
-	@Async
 	public void saveUserDto(String email, user userDto) {
 		redisTemplate.opsForValue().set(USER_DTO_KEY + email, userDto, USER_DTO_TTL);
 	}
 
 	
-	@Async
 	public void saveOtp(String email, int otp) {
 		redisTemplate.opsForValue().set(OTP_KEY + email, otp, OTP_TTL);
 	}

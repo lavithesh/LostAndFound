@@ -5,6 +5,8 @@ import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.validation.BindingResult;
@@ -32,6 +34,12 @@ import jakarta.validation.Valid;
 @RestController
 public class lostFoundController {
 	private lostFoundService service;
+
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<String> emailUnavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body("The verification email could not be sent. Please try again later.");
+    }
 
     private ResponseEntity<?> reportResponse(Object result) {
         if (!(result instanceof String message)) {

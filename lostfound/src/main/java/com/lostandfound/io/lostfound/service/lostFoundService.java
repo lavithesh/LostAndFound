@@ -46,7 +46,7 @@ public class lostFoundService {
 	private final ReportNotification reportNotification;
 	private final ReportPhotoStorage photoStorage;
 
-	
+
 
 	public Object getLostItem() {
 		List<lostItem> lostitem=lostrepo.findAll();
@@ -156,7 +156,7 @@ public class lostFoundService {
 	public Optional<lostItem> getByIdLostItem(int id) {
 		return lostrepo.findById(id);
 	}
-	
+
 	public List<lostItem> getMyLostItems(HttpSession session) {
 
 	    user loggedUser = (user) session.getAttribute("user");
@@ -167,7 +167,7 @@ public class lostFoundService {
 
 	    return lostrepo.findByUserId(loggedUser.getId());
 	}
-	
+
 	//found item
 
 	public Object getFoundItem() {
@@ -276,9 +276,9 @@ public class lostFoundService {
 
 	public Optional<foundItem> getByIdFoundItem(int id) {
 		return foundrepo.findById(id);
-		
+
 	}
-	
+
 	public List<foundItem> getMyFoundItems(HttpSession session) {
 
 	    user loggedUser = (user) session.getAttribute("user");
@@ -289,7 +289,7 @@ public class lostFoundService {
 
 	    return foundrepo.findByUserId(loggedUser.getId());
 	}
-	
+
 //user service
 	public String addUser(user user,BindingResult result) {
 		// Password match validation
@@ -314,10 +314,9 @@ public class lostFoundService {
 
 				// OTP generation & persistence
 				int otp = secureRandom.nextInt(100000, 1_000_000);
-
-				emailhelper.sendOtp(otp, user.getName(), user.getEmail());
 				redisService.saveUserDto(user.getEmail(), user);
 				redisService.saveOtp(user.getEmail(), otp);
+				emailhelper.sendOtp(otp, user.getName(), user.getEmail());
 
 	        return "OTP sent successfully";
 	}
@@ -350,7 +349,7 @@ public class lostFoundService {
 //	}
 
 	public Object loginUser(user user, HttpSession session) {
-	    
+
 		Optional<user> optionalUser = lostfoundrepo.findByEmail(user.getEmail());
 
 		// Email validation
@@ -369,13 +368,13 @@ public class lostFoundService {
 
 		// Successful login
 		session.setAttribute("user", userOne);
-		
+
 
 		return userOne;
 	}
 
 	public String submitOtp(int otp, String email, RedirectAttributes attributes) {
-		
+
 		user userDto = redisService.getUserDto(email);
 
 		// User DTO expired (timeout)
@@ -421,8 +420,9 @@ public class lostFoundService {
 
 		int otp = secureRandom.nextInt(100000, 1_000_000);
 
-		emailhelper.sendOtp(otp, userDto.getName(), userDto.getEmail());
+
 		redisService.saveOtp(userDto.getEmail(), otp);
+        emailhelper.sendOtp(otp, userDto.getName(), userDto.getEmail());
 
 		attributes.addFlashAttribute("pass", "Otp Re-Sent Success");
 		attributes.addFlashAttribute("email", userDto.getEmail());
@@ -493,7 +493,7 @@ public class lostFoundService {
 
 	    return lostfoundrepo.findById(loggedUser.getId());
 	}
-	
+
 	public Object updateProfile(
 	        user updatedUser,
 	        HttpSession session) {
@@ -638,9 +638,9 @@ public class lostFoundService {
 	    return "Password changed successfully";
 	}
 
-	
-		
 
-	
+
+
+
 
 }
