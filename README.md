@@ -31,7 +31,7 @@ Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as Render environment variables for admin
 
 New Render uploads use the MySQL `uploaded_photos` table so they survive container replacement. The Docker configuration initializes this table. If you override SQL initialization or the application account cannot create tables, apply `lostfound/src/main/resources/db/uploaded-photos.sql` once with a database administrator account. Local runs continue to store photos on disk. Old URLs still require the original files. For legacy files mounted at `/app/uploads`, make the disk writable by UID and GID `10001`. Render's free web services block SMTP port `587`, which the Gmail configuration uses.
 
-For OTP delivery on Render Free, set `APP_MAIL_RESEND_API_KEY` and `APP_MAIL_FROM` (an address on your Resend-verified sending domain). Keep the existing Spring mail settings for report notifications. Set `SPRING_DATA_REDIS_URL` to the Upstash TLS connection URL beginning with `rediss://`. Add secrets directly in Render.
+For OTP delivery on Render Free, set `APP_MAIL_BREVO_API_KEY` and `APP_MAIL_FROM` (a sender enabled in Brevo). Optionally set `APP_MAIL_FROM_NAME` for the display name. Keep the existing Spring mail settings for report notifications and local SMTP fallback. Set `SPRING_DATA_REDIS_URL` to the Upstash TLS connection URL beginning with `rediss://`. Add secrets directly in Render.
 
 ## Item requests and moderation
 
