@@ -47,6 +47,21 @@ public class RedisService{
         return -2
         """, Long.class);
 
+    public boolean issueRegistrationCode(String email, int otp) {
+        String prefix = "registration:{" + email + "}:";
+        return Long.valueOf(1).equals(stringRedisTemplate.execute(ISSUE_RESET_CODE,
+                List.of(prefix + "code", prefix + "cooldown"), Integer.toString(otp)));
+    }
+
+    public long consumeRegistrationCode(String email, int otp) {
+        return stringRedisTemplate.execute(VERIFY_RESET_CODE,
+                List.of("registration:{" + email + "}:code"), Integer.toString(otp));
+    }
+
+    public void clearRegistration(String email) {
+        redisTemplate.delete(USER_DTO_KEY + email);
+    }
+
     private String resetCodeKey(int userId) {
         return "password-reset:{" + userId + "}:code";
     }

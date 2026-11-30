@@ -60,7 +60,7 @@ navigate("/verify-otp", {
 
             if (error.response) {
                 setError(
-                    error.response.data?.message ||
+                    (typeof error.response.data === "string" ? error.response.data : error.response.data?.message) ||
                     "Registration failed. Please check your details."
                 );
             } else {

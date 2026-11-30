@@ -291,35 +291,23 @@ public class lostFoundService {
 	}
 
 //user service
-	public String addUser(user user,BindingResult result) {
-		// Password match validation
-				if (!user.getPassword().equals(user.getConfirmpassword())) {
-					result.rejectValue("confirmPassword", "error.confirmPassword",
-							"* Password and Confirm Password should be same");
-				}
-
-				// Uniqueness checks
-				if (lostfoundrepo.existsByEmail(user.getEmail())) {
-					result.rejectValue("email", "error.email", "* Email should be unique");
-				}
-
-				if (lostfoundrepo.existsByMobile(user.getMobile())) {
-					result.rejectValue("mobile", "error.mobile", "* Mobile number should be unique");
-				}
-
-				// Validation failure
-				if (result.hasErrors()) {
-					return "register.html";
-				}
-
-				// OTP generation & persistence
-				int otp = secureRandom.nextInt(100000, 1_000_000);
-				redisService.saveUserDto(user.getEmail(), user);
-				redisService.saveOtp(user.getEmail(), otp);
-				emailhelper.sendOtp(otp, user.getName(), user.getEmail());
-
-	        return "OTP sent successfully";
-	}
+    public ResponseEntity<String> addUser(String name, String email, long mobile, String password, String confirmation) {
+        email = email.strip().toLowerCase(java.util.Locale.ROOT);
+        if (!password.equals(confirmation)) return ResponseEntity.badRequest().body("Passwords do not match.");
+        if (lostfoundrepo.existsByEmail(email) || lostfoundrepo.existsByMobile(mobile)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("That email or mobile number is already registered.");
+        }
+        String encrypted = AES.encrypt(password);
+        if (encrypted == null) return ResponseEntity.internalServerError().body("Unable to prepare registration.");
+        if (encrypted.length() > 255) return ResponseEntity.badRequest().body("Choose a shorter password.");
+        int otp = secureRandom.nextInt(100000, 1_000_000);
+        if (!redisService.issueRegistrationCode(email, otp)) return registrationCooldown();
+        var pending = new user(null, name.strip(), email, encrypted, encrypted, mobile, "USER",
+                null, null, null, null, null);
+        redisService.saveUserDto(email, pending);
+        emailhelper.sendOtp(otp, pending.getName(), email);
+        return ResponseEntity.ok("OTP sent successfully.");
+    }
 
 //	public Object getUser() {
 //		return lostfoundrepo.findAll();
@@ -373,62 +361,35 @@ public class lostFoundService {
 		return userOne;
 	}
 
-	public String submitOtp(int otp, String email, RedirectAttributes attributes) {
+    public ResponseEntity<String> submitOtp(int otp, String email) {
+        email = email.strip().toLowerCase(java.util.Locale.ROOT);
+        if (otp < 100000 || otp > 999999) return ResponseEntity.badRequest().body("Enter the six-digit verification code.");
+        user pending = redisService.getUserDto(email);
+        if (pending == null) return ResponseEntity.badRequest().body("Registration expired. Start registration again.");
+        if (lostfoundrepo.existsByEmail(email) || lostfoundrepo.existsByMobile(pending.getMobile())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("That email or mobile number is already registered.");
+        }
+        long result = redisService.consumeRegistrationCode(email, otp);
+        if (result == -1) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body("Too many incorrect codes. Request a new code.");
+        if (result != 1) return ResponseEntity.badRequest().body("The code is incorrect or expired.");
+        lostfoundrepo.saveAndFlush(pending);
+        redisService.clearRegistration(email);
+        return ResponseEntity.ok("Account verified successfully.");
+    }
 
-		user userDto = redisService.getUserDto(email);
+    public ResponseEntity<String> resendOtp(String email) {
+        email = email.strip().toLowerCase(java.util.Locale.ROOT);
+        user pending = redisService.getUserDto(email);
+        if (pending == null) return ResponseEntity.badRequest().body("Registration expired. Start registration again.");
+        int otp = secureRandom.nextInt(100000, 1_000_000);
+        if (!redisService.issueRegistrationCode(email, otp)) return registrationCooldown();
+        emailhelper.sendOtp(otp, pending.getName(), email);
+        return ResponseEntity.ok("A new verification code was sent.");
+    }
 
-		// User DTO expired (timeout)
-		if (userDto == null) {
-			attributes.addFlashAttribute("fail", "Timeout Try Again Creating a New Account");
-			return "redirect:/register";
-		}
-
-		int storedOtp = redisService.getOtp(email);
-
-		// OTP expired
-		if (storedOtp == 0) {
-			attributes.addFlashAttribute("fail", "OTP Expired, Resend Otp and Try Again");
-			attributes.addFlashAttribute("email", email);
-			return "redirect:/otp";
-		}
-
-		// OTP mismatch
-		if (otp != storedOtp) {
-			attributes.addFlashAttribute("fail", "Invalid OTP Try Again");
-			attributes.addFlashAttribute("email", email);
-			return "redirect:/otp";
-		}
-
-		// OTP success → create user
-		user user = new user(null, userDto.getName(), userDto.getEmail(),
-				AES.encrypt(userDto.getPassword()),AES.encrypt(userDto.getPassword()),userDto.getMobile(), "USER",userDto.getProfilePhoto(),userDto.getAddress(),userDto.getCity(),userDto.getState(),userDto.getPincode());
-
-		lostfoundrepo.save(user);
-
-		attributes.addFlashAttribute("pass", "Account Registered Success");
-		return "redirect:/main";
-	}
-
-	public String resendOtp(String email, RedirectAttributes attributes) {
-		user userDto = redisService.getUserDto(email);
-
-		// DTO expired
-		if (userDto == null) {
-			attributes.addFlashAttribute("fail", "Timeout Try Again Creating a New Account");
-			return "redirect:/register";
-		}
-
-		int otp = secureRandom.nextInt(100000, 1_000_000);
-
-
-		redisService.saveOtp(userDto.getEmail(), otp);
-        emailhelper.sendOtp(otp, userDto.getName(), userDto.getEmail());
-
-		attributes.addFlashAttribute("pass", "Otp Re-Sent Success");
-		attributes.addFlashAttribute("email", userDto.getEmail());
-
-		return "OTP SENT SUSSUSFULY";
-	}
+    private ResponseEntity<String> registrationCooldown() {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body("Wait one minute before requesting another code.");
+    }
 
 	public ResponseEntity<String> forgotPassword(String email) {
         var account = lostfoundrepo.findByEmail(email.trim());

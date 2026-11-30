@@ -51,6 +51,35 @@ class PasswordRecoveryTests {
     }
 
     @Test
+    void registrationRequiresAValidCodeAndUsesItOnce() throws Exception {
+        String registration = """
+                {"name":"Test User","email":"user@example.test","mobile":1234567890,
+                 "password":"Test-password","confirmpassword":"Test-password"}
+                """;
+        when(redis.issueRegistrationCode(eq(EMAIL), anyInt())).thenReturn(true, false);
+        mvc.perform(post("/register").contentType(MediaType.APPLICATION_JSON).content(registration))
+                .andExpect(status().isOk());
+        var pending = org.mockito.ArgumentCaptor.forClass(user.class);
+        verify(redis).saveUserDto(eq(EMAIL), pending.capture());
+        assertEquals("Test-password", AES.decrypt(pending.getValue().getPassword()));
+        assertNotEquals("Test-password", pending.getValue().getPassword());
+        verify(mail).sendOtp(anyInt(), eq("Test User"), eq(EMAIL));
+        when(redis.getUserDto(EMAIL)).thenReturn(pending.getValue());
+        mvc.perform(get("/resend-otp/" + EMAIL)).andExpect(status().isTooManyRequests());
+
+        when(redis.consumeRegistrationCode(EMAIL, CODE)).thenReturn(-2L, 1L, 0L);
+        mvc.perform(post("/otp").param("email", EMAIL).param("otp", "" + CODE))
+                .andExpect(status().isBadRequest());
+        verify(users, never()).saveAndFlush(any());
+        mvc.perform(post("/otp").param("email", EMAIL).param("otp", "" + CODE))
+                .andExpect(status().isOk());
+        mvc.perform(post("/otp").param("email", EMAIL).param("otp", "" + CODE))
+                .andExpect(status().isBadRequest());
+        verify(users).saveAndFlush(pending.getValue());
+        verify(redis).clearRegistration(EMAIL);
+    }
+
+    @Test
     void sendsRecoveryCodeForKnownAccountAndLimitsRepeatedRequests() throws Exception {
         when(redis.issueResetCode(eq(7), anyInt())).thenReturn(true, false);
         mvc.perform(post("/forgot-password").param("email", EMAIL)).andExpect(status().isOk());

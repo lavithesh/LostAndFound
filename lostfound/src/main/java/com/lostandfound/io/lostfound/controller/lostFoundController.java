@@ -9,6 +9,8 @@ import org.springframework.mail.MailException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -61,8 +63,8 @@ public class lostFoundController {
 	}
 	
 	@PostMapping("/otp")
-	public String submitOtp(@RequestParam int otp, @RequestParam String email, RedirectAttributes attributes) {
-		return service.submitOtp(otp, email, attributes);
+	public ResponseEntity<String> submitOtp(@RequestParam int otp, @RequestParam @NotBlank @Email String email) {
+		return service.submitOtp(otp, email);
 	}
 	
 	@GetMapping({"/", "/lostItem"})
@@ -294,13 +296,20 @@ public class lostFoundController {
 	}
 	
 	@PostMapping("/register")
-	public String addUser(@RequestBody user user,BindingResult result) {
-		return service.addUser(user,result);
+	public ResponseEntity<String> addUser(@Valid @RequestBody Registration registration, BindingResult result) {
+        if (result.hasErrors()) return ResponseEntity.badRequest().body("Enter a valid name, email, mobile number, and password of at least 8 characters.");
+        return service.addUser(registration.name(), registration.email(), registration.mobile(),
+                registration.password(), registration.confirmpassword());
 	}
 	
+    public record Registration(@NotBlank @Size(max = 255) String name,
+            @NotBlank @Email @Size(max = 255) String email, @Positive long mobile,
+            @NotBlank @Size(min = 8, max = 128) String password,
+            @NotBlank @Size(max = 128) String confirmpassword) {}
+
 	@GetMapping("/resend-otp/{email}")
-	public String resendOtp(@PathVariable String email, RedirectAttributes attributes) {
-		return service.resendOtp(email, attributes);
+	public ResponseEntity<String> resendOtp(@PathVariable @Email String email) {
+		return service.resendOtp(email);
 	}
 	
 	@PostMapping("/forgot-password")

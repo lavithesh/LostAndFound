@@ -49,7 +49,7 @@ function VerifyOtp() {
 
 
             setError(
-                err.response?.data ||
+                (typeof err.response?.data === "string" ? err.response.data : err.response?.data?.message) ||
                 "Invalid or expired OTP. Please try again."
             );
         } finally {
@@ -77,7 +77,7 @@ function VerifyOtp() {
 
 
             setError(
-                err.response?.data ||
+                (typeof err.response?.data === "string" ? err.response.data : err.response?.data?.message) ||
                 "Unable to resend OTP. Please try again."
             );
         }
