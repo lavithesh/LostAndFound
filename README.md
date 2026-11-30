@@ -29,7 +29,7 @@ Set your hosted MySQL, Redis, and SMTP settings using the environment variables 
 
 Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as Render environment variables for admin bootstrapping. If the frontend and API run on different sites over HTTPS, set `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none` and `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` so the browser can send the session cookie on credentialed requests.
 
-For persistent uploads, mount a disk at `/app/uploads` and make it writable by container UID and GID `10001`. Copy any existing item and profile images to the corresponding directories on that disk if you are migrating existing reports. Render's free web services do not support persistent disks and block SMTP port `587`, which this application's Gmail configuration uses.
+New Render uploads use the MySQL `uploaded_photos` table so they survive container replacement. The Docker configuration initializes this table. If you override SQL initialization or the application account cannot create tables, apply `lostfound/src/main/resources/db/uploaded-photos.sql` once with a database administrator account. Local runs continue to store photos on disk. Old URLs still require the original files. For legacy files mounted at `/app/uploads`, make the disk writable by UID and GID `10001`. Render's free web services block SMTP port `587`, which the Gmail configuration uses.
 
 ## Item requests and moderation
 

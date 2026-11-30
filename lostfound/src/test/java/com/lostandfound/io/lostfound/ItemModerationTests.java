@@ -33,7 +33,7 @@ class ItemModerationTests {
         var found = mock(foundRepo.class);
         var service = new lostFoundService(lost, found, mock(lostFoundRepo.class),
                 mock(EmailHelper.class), mock(RedisService.class), new SecureRandom(),
-                mock(ReportNotification.class));
+                mock(ReportNotification.class), mock(com.lostandfound.io.lostfound.util.ReportPhotoStorage.class));
 
         var lostReport = new lostItem();
         lostReport.setUserId(25);

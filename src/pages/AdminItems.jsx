@@ -12,7 +12,7 @@ function AdminItems() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    Promise.all([api.get("/", options), api.get("/foundItem", options)])
+    Promise.all([api.get("/lostItem", options), api.get("/foundItem", options)])
       .then(([lost, found]) => setReports({ lost: lost.data, found: found.data }))
       .catch(() => {
         if (!controller.signal.aborted) setError("Unable to load reports.");

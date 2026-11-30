@@ -46,7 +46,7 @@ class PasswordRecoveryTests {
         account.setEmail(EMAIL);
         account.setPassword(AES.encrypt("Old-test-password"));
         when(users.findByEmail(EMAIL)).thenReturn(Optional.of(account));
-        var service = new lostFoundService(mock(lostRepo.class), mock(foundRepo.class), users, mail, redis, new java.security.SecureRandom(), mock(ReportNotification.class));
+        var service = new lostFoundService(mock(lostRepo.class), mock(foundRepo.class), users, mail, redis, new java.security.SecureRandom(), mock(ReportNotification.class), mock(com.lostandfound.io.lostfound.util.ReportPhotoStorage.class));
         mvc = MockMvcBuilders.standaloneSetup(new lostFoundController(service)).build();
     }
 

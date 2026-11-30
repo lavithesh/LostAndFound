@@ -36,6 +36,7 @@ class ReportWorkflowIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired lostFoundRepo users;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @MockitoBean ReportNotification mailNotification;
 
     @Test
@@ -109,6 +110,21 @@ class ReportWorkflowIntegrationTests {
                 .andExpect(jsonPath("$.contact.email").value(((user) owner.getAttribute("user")).getEmail()));
         mvc.perform(get("/claims/mine").session(requester)).andExpect(jsonPath("$[0].status").value("APPROVED"))
                 .andExpect(jsonPath("$[0].contact.email").value(((user) owner.getAttribute("user")).getEmail()));
+    }
+
+    @Test
+    void databasePhotoSurvivesANewStorageInstance() throws Exception {
+        var storage = new com.lostandfound.io.lostfound.util.ReportPhotoStorage(jdbc, true);
+        byte[] image = png(0x123456);
+        String url = storage.store(photo(image), Path.of("unused-for-database"));
+        assertTrue(url.startsWith("/uploads/stored/"));
+        var restarted = new com.lostandfound.io.lostfound.util.ReportPhotoStorage(jdbc, true);
+        var controller = new com.lostandfound.io.lostfound.controller.StoredPhotoController(restarted);
+        org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build()
+                .perform(get(url)).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(content().bytes(image));
+        mvc.perform(get("/lostItem")).andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON));
     }
 
     private MockHttpSession session(String role) {

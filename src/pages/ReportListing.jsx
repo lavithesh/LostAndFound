@@ -10,7 +10,7 @@ export default function ReportListing({ type }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get(type === "found" ? "/foundItem" : "/", { signal: controller.signal })
+    api.get(type === "found" ? "/foundItem" : "/lostItem", { signal: controller.signal })
       .then(({ data }) => setReports(data))
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();

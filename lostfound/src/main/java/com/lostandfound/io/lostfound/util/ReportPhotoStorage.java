@@ -4,14 +4,35 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.springframework.web.multipart.MultipartFile;
 
+@Component
 public final class ReportPhotoStorage {
-    private ReportPhotoStorage() {}
+    private final JdbcTemplate jdbc;
+    private final boolean databaseStorage;
 
-    public static String store(MultipartFile file, Path directory) throws IOException {
+    public ReportPhotoStorage(JdbcTemplate jdbc,
+            @Value("${app.uploads.database:false}") boolean databaseStorage) {
+        this.jdbc = jdbc;
+        this.databaseStorage = databaseStorage;
+    }
+
+    public record StoredPhoto(byte[] bytes, String contentType) {}
+
+    public Optional<StoredPhoto> read(String name) {
+        if (!databaseStorage) return Optional.empty();
+        return jdbc.query("select contents, content_type from uploaded_photos where name = ?",
+                (row, index) -> new StoredPhoto(row.getBytes("contents"), row.getString("content_type")), name)
+                .stream().findFirst();
+    }
+
+    public String store(MultipartFile file, Path directory) throws IOException {
         if (file.getSize() > 5L * 1024 * 1024) {
             throw new IllegalArgumentException("Choose an image no larger than 5 MB.");
         }
@@ -39,12 +60,23 @@ public final class ReportPhotoStorage {
                 reader.dispose();
             }
         }
-        Files.createDirectories(directory);
         String name = UUID.randomUUID() + extension;
+        if (databaseStorage) {
+            String contentType = switch (extension) {
+                case ".jpg" -> "image/jpeg";
+                case ".png" -> "image/png";
+                default -> "image/gif";
+            };
+            jdbc.update("insert into uploaded_photos (name, content_type, contents) values (?, ?, ?)",
+                    name, contentType, file.getBytes());
+            return "/uploads/stored/" + name;
+        }
+
+        Files.createDirectories(directory);
         try (var bytes = file.getInputStream()) {
             Files.copy(bytes, directory.resolve(name));
         }
-        return "/uploads/items/" + name;
+        return "/uploads/" + directory.getFileName() + "/" + name;
     }
 
     private static IllegalArgumentException invalidImage() {

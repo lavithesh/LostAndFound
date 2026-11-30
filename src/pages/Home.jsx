@@ -5,7 +5,7 @@ import api from "../services/api";
 import heroImage from "../assets/lost-found-editorial.jpg";
 
 const reportFeeds = [
-  { type: "lost", endpoint: "/" },
+  { type: "lost", endpoint: "/lostItem" },
   { type: "found", endpoint: "/foundItem" },
 ];
 

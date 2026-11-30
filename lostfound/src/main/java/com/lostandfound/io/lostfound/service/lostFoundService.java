@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import org.springframework.web.multipart.MultipartFile;
@@ -46,6 +44,7 @@ public class lostFoundService {
 	private final RedisService redisService;
 	private final SecureRandom secureRandom;
 	private final ReportNotification reportNotification;
+	private final ReportPhotoStorage photoStorage;
 
 	
 
@@ -70,7 +69,7 @@ public class lostFoundService {
 
 	    try {
             if (image != null && !image.isEmpty()) {
-                lostitem.setImage(ReportPhotoStorage.store(image, Paths.get("uploads/items")));
+                lostitem.setImage(photoStorage.store(image, Paths.get("uploads/items")));
             }
 	        lostitem.setUserId(loggedUser.getId());
 
@@ -136,7 +135,7 @@ public class lostFoundService {
 	    String image = keepCurrentImage ? existitem.getImage() : lostitem.getImage();
         if (file != null && !file.isEmpty()) {
             try {
-                image = ReportPhotoStorage.store(file, Paths.get("uploads/items"));
+                image = photoStorage.store(file, Paths.get("uploads/items"));
             } catch (IllegalArgumentException e) {
                 return e.getMessage();
             } catch (IOException e) {
@@ -188,7 +187,7 @@ public class lostFoundService {
 
 	    try {
             if (image != null && !image.isEmpty()) {
-                founditem.setImage(ReportPhotoStorage.store(image, Paths.get("uploads/items")));
+                founditem.setImage(photoStorage.store(image, Paths.get("uploads/items")));
             }
 	        founditem.setUserId(loggedUser.getId());
 
@@ -257,7 +256,7 @@ public class lostFoundService {
 	    String image = keepCurrentImage ? existitem.getImage() : founditem.getImage();
         if (file != null && !file.isEmpty()) {
             try {
-                image = ReportPhotoStorage.store(file, Paths.get("uploads/items"));
+                image = photoStorage.store(file, Paths.get("uploads/items"));
             } catch (IllegalArgumentException e) {
                 return e.getMessage();
             } catch (IOException e) {
@@ -544,27 +543,7 @@ public class lostFoundService {
 
 	    try {
 
-	        String uploadDir = Paths.get("uploads/profile")
-	                .toAbsolutePath()
-	                .toString();
-
-	        System.out.println("Upload folder: " + uploadDir);
-
-	        Path uploadPath = Paths.get(uploadDir);
-
-	        if (!Files.exists(uploadPath)) {
-	            Files.createDirectories(uploadPath);
-	        }
-
-	        String fileName = System.currentTimeMillis()
-	                + "_" + file.getOriginalFilename();
-
-	        Path filePath = uploadPath.resolve(fileName);
-
-	        Files.write(filePath, file.getBytes());
-
-	        String photoPath = "/uploads/profile/" + fileName;
-
+	        String photoPath = photoStorage.store(file, Paths.get("uploads/profile"));
 	        loggedUser.setProfilePhoto(photoPath);
 
 	        user savedUser = lostfoundrepo.save(loggedUser);

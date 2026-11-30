@@ -1,7 +1,7 @@
 import api from "./api";
 
 export const getLostItems = () => {
-    return api.get("/");
+    return api.get("/lostItem");
 };
 
 export const addLostItem = (formData) => {

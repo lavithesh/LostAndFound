@@ -15,6 +15,9 @@ RUN groupadd --gid 10001 lostfound \
 COPY --from=build /build/app.jar /app/app.jar
 
 ENV PORT=10000
+ENV APP_UPLOADS_DATABASE=true
+ENV SPRING_SQL_INIT_MODE=always
+ENV SPRING_SQL_INIT_SCHEMA_LOCATIONS=classpath:db/uploaded-photos.sql
 ENV APP_CORS_ALLOWED_ORIGIN=https://lost-and-found-lime-phi.vercel.app
 ENV APP_PUBLIC_URL=https://lost-and-found-lime-phi.vercel.app
 EXPOSE 10000

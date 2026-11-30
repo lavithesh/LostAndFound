@@ -41,7 +41,7 @@ public class lostFoundController {
             case "User is not logged in" -> HttpStatus.UNAUTHORIZED;
             case "You are not authorized to update this item" -> HttpStatus.FORBIDDEN;
             case "Item not found" -> HttpStatus.NOT_FOUND;
-            case "Failed to upload image" -> HttpStatus.INTERNAL_SERVER_ERROR;
+            case "Failed to upload image", "Failed to upload profile photo" -> HttpStatus.INTERNAL_SERVER_ERROR;
             default -> HttpStatus.BAD_REQUEST;
         };
         return ResponseEntity.status(status).body(message);
@@ -57,7 +57,7 @@ public class lostFoundController {
 		return service.submitOtp(otp, email, attributes);
 	}
 	
-	@GetMapping("/")
+	@GetMapping({"/", "/lostItem"})
 	public Object getLostItem() {
 		return service.getLostItem();
 	}
@@ -361,26 +361,7 @@ public class lostFoundController {
 	        @RequestParam("file") MultipartFile file,
 	        HttpSession session) {
 
-	    Object result = service.uploadProfilePhoto(file, session);
-
-	    if (result instanceof String) {
-
-	        String message = (String) result;
-
-	        if (message.equals("User is not logged in")) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(message);
-	        }
-
-	        if (message.equals("Please select an image")) {
-	            return ResponseEntity
-	                    .badRequest()
-	                    .body(message);
-	        }
-	    }
-
-	    return ResponseEntity.ok(result);
+	    return reportResponse(service.uploadProfilePhoto(file, session));
 	}
 	@PutMapping("/change-password")
 	public ResponseEntity<?> changePassword(
