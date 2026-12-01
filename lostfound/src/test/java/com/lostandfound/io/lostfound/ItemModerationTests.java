@@ -1,6 +1,7 @@
 package com.lostandfound.io.lostfound;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 import java.security.SecureRandom;
@@ -9,8 +10,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -25,6 +26,8 @@ import com.lostandfound.io.lostfound.service.ReportNotification;
 import com.lostandfound.io.lostfound.service.RedisService;
 import com.lostandfound.io.lostfound.service.lostFoundService;
 import com.lostandfound.io.lostfound.util.EmailHelper;
+import jakarta.mail.Multipart;
+import jakarta.mail.internet.MimeMessage;
 
 class ItemModerationTests {
     @Test
@@ -61,28 +64,43 @@ class ItemModerationTests {
     }
 
     @Test
-    void emailsEveryRegisteredAddressOnceForBothReportTypes() {
+    void emailsEveryRegisteredAddressOnceForBothReportTypes() throws Exception {
         var users = mock(lostFoundRepo.class);
         var mail = mock(JavaMailSender.class);
-        var notification = new ReportNotification(users, mail);
-        ReflectionTestUtils.setField(notification, "sender", "notifications@example.test");
+        var messageFactory = new JavaMailSenderImpl();
+        when(mail.createMimeMessage()).thenAnswer(invocation -> messageFactory.createMimeMessage());
+        var templates = EmailHelperTests.emailTemplates();
+        var emailHelper = new EmailHelper(mail, templates);
+        ReflectionTestUtils.setField(emailHelper, "resetSender", "notifications@example.test");
+        ReflectionTestUtils.setField(emailHelper, "fromName", "Lost & Found");
+        ReflectionTestUtils.setField(emailHelper, "brevoKey", "");
+        var notification = new ReportNotification(users, emailHelper, templates);
         ReflectionTestUtils.setField(notification, "publicUrl", "http://localhost:5173/");
         when(users.findAllProjectedBy()).thenReturn(List.of(
                 () -> "owner@example.test", () -> "finder@example.test",
                 () -> " FINDER@example.test ", () -> "", () -> null));
 
-        notification.announce(ItemType.LOST, 21, "Backpack");
+        notification.announce(ItemType.LOST, 21, "Backpack <Blue>");
         notification.announce(ItemType.FOUND, 22, "Keys");
 
-        var messages = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        var messages = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail, times(4)).send(messages.capture());
-        assertEquals(List.of("owner@example.test", "finder@example.test",
-                "owner@example.test", "finder@example.test"),
-                messages.getAllValues().stream().map(message -> message.getTo()[0]).toList());
-        assertEquals(true, messages.getAllValues().stream().limit(2)
-                .allMatch(message -> message.getText().endsWith("/item/lost/21")));
-        assertEquals(true, messages.getAllValues().stream().skip(2)
-                .allMatch(message -> message.getText().endsWith("/item/found/22")));
+        var expectedRecipients = List.of("owner@example.test", "finder@example.test",
+                "owner@example.test", "finder@example.test");
+        for (int index = 0; index < expectedRecipients.size(); index++) {
+            MimeMessage message = messages.getAllValues().get(index);
+            assertEquals(expectedRecipients.get(index), message.getAllRecipients()[0].toString());
+            String kind = index < 2 ? "lost" : "found";
+            String url = "http://localhost:5173/item/" + kind + (index < 2 ? "/21" : "/22");
+            var mixed = (Multipart) message.getContent();
+            var related = (Multipart) mixed.getBodyPart(0).getContent();
+            var alternatives = (Multipart) related.getBodyPart(0).getContent();
+            assertTrue(alternatives.getBodyPart(0).getContent().toString().endsWith(url));
+            String html = alternatives.getBodyPart(1).getContent().toString();
+            assertTrue(html.contains("href=\"" + url + "\""));
+            assertTrue(html.contains("View " + kind + " item report"));
+            assertTrue(html.contains(index < 2 ? "Backpack &lt;Blue&gt;" : "Keys"));
+        }
     }
 
     private foundItem foundReport(int owner) {
