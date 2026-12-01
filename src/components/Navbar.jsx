@@ -2,7 +2,7 @@ import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, loading, logout, signingOut, logoutError } = useAuth();
   return (
     <nav className="navbar polished-nav" aria-label="Main navigation">
       <div className="navbar-container">
@@ -22,14 +22,17 @@ function Navbar() {
           {user ? (
             <>
               <Link to="/profile" className="login-btn nav-profile">{user.name || "Profile"}</Link>
-              <button type="button" className="logout-btn" onClick={logout}>Sign out</button>
+              <button type="button" className="logout-btn" onClick={logout} disabled={signingOut}>
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+              {logoutError && <span role="alert">Couldn’t sign out. Try again.</span>}
             </>
-          ) : (
+          ) : !loading ? (
             <>
               <Link to="/login" className="login-btn">Sign in</Link>
               <Link to="/register" className="register-btn">Create account <span aria-hidden="true">↗</span></Link>
             </>
-          )}
+          ) : null}
         </div>
       </div>
     </nav>

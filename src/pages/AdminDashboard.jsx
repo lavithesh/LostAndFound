@@ -6,7 +6,7 @@ import "./AdminDashboard.css";
 
 function AdminDashboard() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, signingOut } = useAuth();
 
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -38,8 +38,7 @@ function AdminDashboard() {
   }, []);
 
   const handleLogout = async () => {
-    await logout();
-    navigate("/login", { replace: true });
+    if (await logout()) navigate("/login", { replace: true });
   };
 
   return (
@@ -82,7 +81,7 @@ function AdminDashboard() {
         </button>
 
         <div className="admin-sidebar-bottom">
-          <button className="admin-nav" onClick={handleLogout}>
+          <button className="admin-nav" onClick={handleLogout} disabled={signingOut}>
             <span>↪</span> Logout
           </button>
         </div>

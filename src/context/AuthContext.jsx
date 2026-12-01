@@ -7,31 +7,54 @@ export function AuthProvider({ children }) {
 
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [sessionError, setSessionError] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
+    const [logoutError, setLogoutError] = useState(false);
 
-    const checkSession = useCallback(() => {
-        return api.get("/session")
-            .then((response) => setUser(response.data))
-            .catch(() => setUser(null))
-            .finally(() => setLoading(false));
+    const checkSession = useCallback((signal) => {
+        return api.get("/session", { signal, timeout: 60_000 })
+            .then(({ data }) => {
+                if (!signal?.aborted) setUser(data);
+            })
+            .catch((error) => {
+                if (signal?.aborted) return;
+                if (error.response?.status === 401) setUser(null);
+                else setSessionError(true);
+            })
+            .finally(() => {
+                if (!signal?.aborted) setLoading(false);
+            });
     }, []);
 
     useEffect(() => {
-        checkSession();
+        const request = new AbortController();
+        checkSession(request.signal);
+        return () => request.abort();
     }, [checkSession]);
 
+    const retrySession = () => {
+        setLoading(true);
+        setSessionError(false);
+        return checkSession();
+    };
+
     const logout = async () => {
-
+        if (signingOut) return false;
+        setSigningOut(true);
+        setLogoutError(false);
         try {
-
             await api.post("/logout");
-
-        } catch (error) {
-
-            console.error("Logout error:", error);
-
-        } finally {
-
             setUser(null);
+            return true;
+        } catch (error) {
+            if (error.response?.status === 401) {
+                setUser(null);
+                return true;
+            }
+            setLogoutError(true);
+            return false;
+        } finally {
+            setSigningOut(false);
         }
     };
 
@@ -41,8 +64,11 @@ export function AuthProvider({ children }) {
                 user,
                 setUser,
                 loading,
+                sessionError,
                 logout,
-                checkSession
+                signingOut,
+                logoutError,
+                retrySession
             }}
         >
             {children}

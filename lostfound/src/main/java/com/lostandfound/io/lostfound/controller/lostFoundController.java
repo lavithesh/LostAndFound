@@ -2,6 +2,7 @@ package com.lostandfound.io.lostfound.controller;
 
 import java.util.function.Supplier;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
@@ -31,6 +32,7 @@ import com.lostandfound.io.lostfound.entity.user;
 import com.lostandfound.io.lostfound.service.lostFoundService;
 import com.lostandfound.io.lostfound.dto.ChangePasswordDto;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 @RestController
@@ -239,19 +241,15 @@ public class lostFoundController {
 	//user
 	
 	@PostMapping("/login")
-	public ResponseEntity<?> loginUser(@RequestBody user user,HttpSession session) {
+    public ResponseEntity<?> loginUser(@RequestBody user user, HttpServletRequest request) {
+        Object result = service.loginUser(user, request.getSession());
+        if (result instanceof String) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore()).body(result);
+        }
+        request.changeSessionId();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    }
 
-	    Object result = service.loginUser(user,session);
-
-	    if (result instanceof String) {
-	        return ResponseEntity
-	                .status(HttpStatus.UNAUTHORIZED)
-	                .body(result);
-	    }
-
-	    return ResponseEntity.ok(result);
-	}
-	
     @GetMapping("/admin/dashboard/stats")
     public ResponseEntity<?> getAdminStats(HttpSession session) {
         return adminResponse(session, service::getAdminStats);
@@ -274,27 +272,23 @@ public class lostFoundController {
     }
 
 	@GetMapping("/session")
-	public ResponseEntity<?> getSessionUser(HttpSession session) {
+    public ResponseEntity<?> getSessionUser(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        user loggedUser = session == null ? null : (user) session.getAttribute("user");
+        if (loggedUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
+                    .body("User is not logged in");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(loggedUser);
+    }
 
-	    user loggedUser = (user) session.getAttribute("user");
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) session.invalidate();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body("Logged out successfully");
+    }
 
-	    if (loggedUser == null) {
-	        return ResponseEntity
-	                .status(HttpStatus.UNAUTHORIZED)
-	                .body("User is not logged in");
-	    }
-
-	    return ResponseEntity.ok(loggedUser);
-	}
-	
-	@PostMapping("/logout")
-	public ResponseEntity<?> logout(HttpSession session) {
-
-	    session.invalidate();
-
-	    return ResponseEntity.ok("Logged out successfully");
-	}
-	
 	@PostMapping("/register")
 	public ResponseEntity<String> addUser(@Valid @RequestBody Registration registration, BindingResult result) {
         if (result.hasErrors()) return ResponseEntity.badRequest().body("Enter a valid name, email, mobile number, and password of at least 8 characters.");

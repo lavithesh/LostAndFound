@@ -5,6 +5,7 @@ import Dashboard from "./pages/Dashboard";
 import ProtectedRouter from "./components/ProtectedRouter";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminRoute from "./components/AdminRoute";
+import GuestRoute from "./components/GuestRoute";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 
@@ -39,8 +40,8 @@ function App() {
         <Route path="/item/found/:id" element={<ItemDetails type="found" />} />
         
 
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+        <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
            <Route
         path="/forgot-password"

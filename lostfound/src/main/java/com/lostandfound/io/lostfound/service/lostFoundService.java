@@ -349,7 +349,7 @@ public class lostFoundService {
 
 		// Password validation
 		String decryptedPassword = AES.decrypt(userOne.getPassword());
-		if (!decryptedPassword.equals(user.getPassword())) {
+		if (decryptedPassword == null || !decryptedPassword.equals(user.getPassword())) {
 			return "issue in password";
 		}
 

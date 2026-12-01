@@ -1,21 +1,19 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import SessionStatus from "./SessionStatus";
 
-function ProtectedRoute({ children }) {
+function ProtectedRoute({ children, admin = false }) {
+    const { user, loading, sessionError } = useAuth();
+    const { pathname, search, hash } = useLocation();
 
-    const { user, loading } = useAuth();
-
-    // Wait until session check is completed
-    if (loading) {
-        return <div>Checking authentication...</div>;
-    }
-
-    // User is not logged in
+    if (loading || sessionError) return <SessionStatus />;
     if (!user) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/login" state={{ returnTo: pathname + search + hash }} replace />;
+    }
+    if (admin && user.role?.toUpperCase() !== "ADMIN") {
+        return <Navigate to="/dashboard" replace />;
     }
 
-    // User is logged in
     return children;
 }
 

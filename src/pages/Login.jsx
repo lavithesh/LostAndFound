@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 import heroImage from "../assets/lost-found-editorial.jpg";
 
 function Login() {
-  const navigate = useNavigate();
-  const returnTo = useLocation().state?.returnTo;
   const { setUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -24,10 +22,6 @@ function Login() {
         password: fields.get("password"),
       });
       setUser(data);
-      const reportLink = typeof returnTo === "string" &&
-        /^\/item\/(lost|found)\/\d+#request-contact$/.test(returnTo);
-      navigate(reportLink ? returnTo : data.role === "ADMIN" ? "/admin-dashboard" : "/dashboard",
-        { replace: true });
     } catch (failure) {
       setError(failure.response?.status === 401 ? "The email or password is incorrect."
         : "Sign-in is unavailable. Please try again.");

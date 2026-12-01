@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -48,6 +49,35 @@ class PasswordRecoveryTests {
         when(users.findByEmail(EMAIL)).thenReturn(Optional.of(account));
         var service = new lostFoundService(mock(lostRepo.class), mock(foundRepo.class), users, mail, redis, new java.security.SecureRandom(), mock(ReportNotification.class), mock(com.lostandfound.io.lostfound.util.ReportPhotoStorage.class));
         mvc = MockMvcBuilders.standaloneSetup(new lostFoundController(service)).build();
+    }
+
+    @Test
+    void loginRefreshAndLogoutUseTheSameUncacheableServerSession() throws Exception {
+        var anonymous = mvc.perform(get("/session"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andReturn().getRequest();
+        assertNull(anonymous.getSession(false));
+
+        var session = new MockHttpSession();
+        String anonymousId = session.getId();
+        mvc.perform(post("/login").session(session).contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"user@example.test","password":"Old-test-password"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.id").value(7));
+        assertNotEquals(anonymousId, session.getId());
+
+        mvc.perform(get("/session").session(session))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.email").value(EMAIL));
+
+        mvc.perform(post("/logout").session(session)).andExpect(status().isOk());
+        assertTrue(session.isInvalid());
+        mvc.perform(post("/logout")).andExpect(status().isOk());
+        mvc.perform(get("/session")).andExpect(status().isUnauthorized());
     }
 
     @Test
